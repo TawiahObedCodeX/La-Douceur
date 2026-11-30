@@ -1,0 +1,381 @@
+// La Douceur data model.
+// All monetary values are stored as INTEGER minor units (e.g. cents) to avoid floating-point errors.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  ORDER_PLACED
+  CONFIRMED
+  PREPARING
+  READY_FOR_DISPATCH
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  NOT_REQUIRED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  addresses         Address[]
+  carts             Cart[]
+  orders            Order[]
+  auditLogs         AuditLog[]
+  statusChangesMade OrderStatusHistory[] @relation("StatusChangedBy")
+
+  @@index([role, isActive])
+}
+
+model Address {
+  id                 String   @id @default(cuid())
+  userId             String?
+  recipientName      String
+  recipientPhone     String
+  region             String
+  city               String
+  area               String
+  street             String
+  houseNumber        String
+  landmark           String?
+  deliveryInstructions String?
+  latitude           Float?
+  longitude          Float?
+  isDefault          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders Order[]
+
+  @@index([userId])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  image       String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Product {
+  id                   String    @id @default(cuid())
+  categoryId           String
+  name                 String
+  slug                 String    @unique
+  description          String
+  basePrice            Int
+  salePrice            Int?
+  image                String?
+  isFeatured           Boolean   @default(false)
+  isAvailable          Boolean   @default(true)
+  ingredients          String?
+  allergenInformation  String?
+  dietaryInformation   String?
+  preparationTime      Int?
+  preparationInfo      String?
+  popularityScore      Int       @default(0)
+  archivedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  category     Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images       ProductImage[]
+  variants     ProductVariant[]
+  addOnGroups  ProductAddOnGroup[]
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([categoryId, isAvailable])
+  @@index([isFeatured, isAvailable])
+}
+
+model ProductImage {
+  id       String @id @default(cuid())
+  productId String
+  imageUrl String
+  altText  String?
+  sortOrder Int   @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductVariant {
+  id             String   @id @default(cuid())
+  productId      String
+  name           String
+  additionalPrice Int     @default(0)
+  isAvailable    Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems CartItem[]
+
+  @@index([productId, isAvailable])
+}
+
+model AddOnGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isAvailable Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  addOns   AddOn[]
+  products ProductAddOnGroup[]
+}
+
+model AddOn {
+  id             String   @id @default(cuid())
+  groupId        String
+  name           String
+  description    String?
+  additionalPrice Int     @default(0)
+  isAvailable    Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  group AddOnGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, isAvailable])
+}
+
+model ProductAddOnGroup {
+  id        String @id @default(cuid())
+  productId String
+  groupId   String
+
+  product Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  group   AddOnGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, groupId])
+}
+
+model Cart {
+  id               String   @id @default(cuid())
+  userId           String?  @unique
+  sessionIdentifier String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id              String   @id @default(cuid())
+  cartId          String
+  productId       String
+  variantId       String?
+  quantity        Int      @default(1)
+  selectedAddOns  Json     @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([cartId])
+}
+
+model Order {
+  id                       String        @id @default(cuid())
+  orderNumber              String        @unique
+  trackingToken            String        @unique
+  userId                   String?
+  addressId                String?
+  deliveryZoneId           String?
+  customerName             String
+  customerEmail            String
+  customerPhone            String
+  deliveryAddressSnapshot  Json
+  deliveryZoneNameSnapshot String?
+  latitude                 Float?
+  longitude                Float?
+  subtotal                 Int
+  deliveryFee              Int
+  totalAmount              Int
+  orderStatus              OrderStatus   @default(ORDER_PLACED)
+  paymentStatus            PaymentStatus @default(PENDING)
+  paymentMethod            String?
+  paymentReference         String?
+  customerNotes            String?
+  cancelledReason          String?
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  user         User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  address      Address?            @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  deliveryZone DeliveryZone?       @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+  statusHistory OrderStatusHistory[]
+  payments     Payment[]
+
+  @@index([userId, createdAt])
+  @@index([orderStatus, createdAt])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id                      String @id @default(cuid())
+  orderId                 String
+  productId               String?
+  productNameSnapshot     String
+  productSlugSnapshot     String?
+  productImageSnapshot    String?
+  unitPriceSnapshot       Int
+  quantity                Int
+  selectedVariantSnapshot Json?
+  selectedAddOnsSnapshot  Json
+  lineTotal               Int
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  orderId          String
+  provider         String   @default("NONE")
+  paymentReference String?
+  paymentMethod    String?
+  amount           Int
+  currency         String
+  status           String   @default("NOT_APPLICABLE")
+  paidAt           DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model DeliveryZone {
+  id                       String    @id @default(cuid())
+  name                     String    @unique
+  description              String?
+  deliveryFee              Int
+  minimumOrderAmount       Int       @default(0)
+  freeDeliveryThreshold    Int?
+  estimatedDeliveryMinutes Int?
+  estimatedDeliveryMaxMinutes Int?
+  rules                    Json?
+  isActive                 Boolean   @default(true)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  orders Order[]
+}
+
+model OrderStatusHistory {
+  id            String       @id @default(cuid())
+  orderId       String
+  previousStatus OrderStatus?
+  newStatus     OrderStatus
+  changedById   String?
+  note          String?
+  createdAt     DateTime     @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy User? @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+}
+
+model StoreSettings {
+  id              String   @id @default(cuid())
+  businessName    String
+  logo            String?
+  contactEmail    String?
+  contactPhone    String?
+  address         String?
+  storeLatitude   Float?
+  storeLongitude  Float?
+  currency        String   @default("USD")
+  openingHours    Json?
+  socialLinks     Json?
+  aboutText       String?
+  deliveryInfo    String?
+  deliveryEnabled Boolean  @default(true)
+  paymentEnabled  Boolean  @default(false)
+  storeOpen       Boolean  @default(true)
+  generalContent  Json?
+  updatedAt       DateTime @updatedAt
+}
+
+model ProjectPhase {
+  id                   String    @id @default(cuid())
+  phaseNumber          Int       @unique
+  title                String
+  description          String
+  status               String
+  completionPercentage Int       @default(0)
+  dependencies         Json      @default("[]")
+  startedAt            DateTime?
+  completedAt          DateTime?
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

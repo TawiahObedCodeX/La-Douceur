@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/* Centralized design tokens — ash/grey dominant with a restrained citrus accent. */
+@theme {
+  --color-ash-50: #f8f8f7;
+  --color-ash-100: #e5e5e5;
+  --color-ash-200: #d4d4d4;
+  --color-ash-300: #a3a3a3;
+  --color-ash-400: #8a8a8a;
+  --color-ash-500: #737373;
+  --color-ash-600: #525252;
+  --color-ash-700: #404040;
+  --color-ash-800: #262626;
+  --color-ash-900: #1a1a1a;
+
+  --color-citrus-100: #eef1d9;
+  --color-citrus-200: #e1e8b4;
+  --color-citrus-300: #d6df9a;
+  --color-citrus-400: #bcc875;
+  --color-citrus-500: #9aa654;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+
+  --breakpoint-3xl: 1920px;
+  --breakpoint-4xl: 2560px;
+
+  --radius-card: 1rem;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 1px 2px rgba(38, 38, 38, 0.04), 0 8px 24px rgba(38, 38, 38, 0.06);
+  --shadow-lift: 0 12px 40px rgba(38, 38, 38, 0.12);
+
+  --animate-fade-up: fade-up 0.5s ease-out both;
+  --animate-shimmer: shimmer 1.6s infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+
+:root {
+  --brand-ash: #737373;
+  --brand-charcoal: #262626;
+  --brand-light-ash: #e5e5e5;
+  --brand-background: #f8f8f7;
+  --brand-white: #ffffff;
+  --brand-citrus: #d6df9a;
+  --brand-citrus-deep: #6f7a3b;
+}
+
+@layer base {
+  /* Tailwind v4 defaults borders to currentColor; keep the v3 neutral default. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    border-color: var(--color-ash-200);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ash-50 text-ash-800 antialiased;
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    @apply text-ash-800;
+  }
+
+  ::selection {
+    background: var(--brand-citrus);
+    color: var(--brand-charcoal);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-charcoal);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .section-spacing {
+    @apply py-16 sm:py-20 lg:py-24;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.22em] text-ash-500;
+  }
+
+  .card-surface {
+    @apply rounded-card border border-ash-100 bg-white shadow-soft;
+  }
+
+  .input-base {
+    @apply w-full rounded-xl border border-ash-200 bg-white px-4 py-2.5 text-sm text-ash-800 placeholder:text-ash-300 transition-colors focus:border-ash-500 focus:outline-none focus:ring-2 focus:ring-ash-200 disabled:cursor-not-allowed disabled:bg-ash-50;
+  }
+
+  .label-base {
+    @apply mb-1.5 block text-sm font-medium text-ash-700;
+  }
+
+  .link-underline {
+    @apply underline decoration-ash-300 underline-offset-4 transition-colors hover:decoration-ash-700;
+  }
+}
+
+@layer utilities {
+  .skeleton-shine {
+    @apply relative overflow-hidden bg-ash-100;
+  }
+
+  .skeleton-shine::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-shimmer bg-linear-to-r from-transparent via-white/60 to-transparent;
+  }
+}
