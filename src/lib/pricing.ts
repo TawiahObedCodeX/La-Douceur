@@ -1,8 +1,4 @@
-import { Prisma } from "@prisma/client";
-import { db } from "@/lib/db";
-
-type DbClient = PrismaClientLike | Prisma.TransactionClient;
-type PrismaClientLike = typeof db;
+import { db, type DbClient } from "@/lib/db";
 
 export type RawCartItem = {
   id: string;
@@ -45,19 +41,16 @@ function parseAddOnIds(value: unknown): string[] {
  * Server-side price calculation. Prices always come from the database; values submitted
  * by a client are never accepted. Invalid/unavailable items are flagged and excluded from totals.
  */
-export async function priceCart(items: RawCartItem[], client: DbClient = db): Promise<PricingResult> {
+export async function priceCart(items: RawCartItem[], client: DbClient = db.orm): Promise<PricingResult> {
   if (items.length === 0) {
     return { items: [], subtotal: 0, itemCount: 0, issues: [], hasErrors: false };
   }
 
   const productIds = [...new Set(items.map((item) => item.productId))];
-  const products = await client.product.findMany({
-    where: { id: { in: productIds } },
-    include: {
-      variants: true,
-      addOnGroups: { include: { group: { include: { addOns: true } } } },
-    },
-  });
+  const products = await client.public.Product.where((product) => product.id.in(productIds))
+    .include("variants")
+    .include("addOnGroups", (links) => links.include("group", (group) => group.include("addOns")))
+    .all();
   const productMap = new Map(products.map((product) => [product.id, product]));
 
   const priced: PricedItem[] = [];
@@ -102,8 +95,8 @@ export async function priceCart(items: RawCartItem[], client: DbClient = db): Pr
 
     const addOnIds = parseAddOnIds(item.selectedAddOns);
     const allowedAddOns = product.addOnGroups
-      .filter((link) => link.group.isAvailable)
-      .flatMap((link) => link.group.addOns.filter((addOn) => addOn.isAvailable));
+      .filter((link) => link.group?.isAvailable)
+      .flatMap((link) => (link.group?.addOns ?? []).filter((addOn) => addOn.isAvailable));
     let addOnPrice = 0;
     const addOnNames: string[] = [];
     for (const addOnId of addOnIds) {
@@ -154,13 +147,10 @@ export async function validateCartSelection(input: {
   variantId?: string | null;
   addOnIds: string[];
 }) {
-  const product = await db.product.findUnique({
-    where: { id: input.productId },
-    include: {
-      variants: true,
-      addOnGroups: { include: { group: { include: { addOns: true } } } },
-    },
-  });
+  const product = await db.orm.public.Product.whereUnique({ id: input.productId })
+    .include("variants")
+    .include("addOnGroups", (links) => links.include("group", (group) => group.include("addOns")))
+    .first();
   if (!product || product.archivedAt || !product.isAvailable) {
     return { ok: false as const, error: "This product is not available." };
   }
@@ -174,8 +164,8 @@ export async function validateCartSelection(input: {
 
   const ids = [...new Set(input.addOnIds)];
   const allowed = product.addOnGroups
-    .filter((link) => link.group.isAvailable)
-    .flatMap((link) => link.group.addOns.filter((addOn) => addOn.isAvailable));
+    .filter((link) => link.group?.isAvailable)
+    .flatMap((link) => (link.group?.addOns ?? []).filter((addOn) => addOn.isAvailable));
   if (ids.some((id) => !allowed.some((addOn) => addOn.id === id))) {
     return { ok: false as const, error: "One or more selected extras are not valid for this product." };
   }

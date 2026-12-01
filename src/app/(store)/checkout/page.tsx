@@ -13,16 +13,17 @@ export default async function CheckoutPage() {
   const [{ pricing, session }, settings, zones] = await Promise.all([
     getCartView(),
     getSettings(),
-    db.deliveryZone.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+    db.orm.public.DeliveryZone.where({ isActive: true })
+      .orderBy((zone) => zone.name.asc())
+      .all(),
   ]);
 
   if (!pricing || pricing.items.length === 0) return <CheckoutSkeleton />;
 
   const user = session?.sub
-    ? await db.user.findUnique({
-        where: { id: session.sub },
-        select: { firstName: true, lastName: true, email: true },
-      })
+    ? await db.orm.public.User.whereUnique({ id: session.sub })
+        .select("firstName", "lastName", "email")
+        .first()
     : null;
 
   return (

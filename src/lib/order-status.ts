@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "@/lib/types";
 
 // Client-safe constants shared by server and browser components.
 export const ORDER_FLOW: Array<{ status: OrderStatus; label: string; description: string }> = [

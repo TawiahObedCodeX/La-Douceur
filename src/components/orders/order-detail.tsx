@@ -1,11 +1,25 @@
-import type { Order, OrderItem, OrderStatusHistory } from "@prisma/client";
+import type { Order, OrderItem, OrderStatusHistory } from "@/lib/types";
 import { Badge, Card, OrderStepper, StatusBadge } from "@/components/ui/display";
 import { formatMoney } from "@/lib/utils";
 import { STATUS_LABELS, orderStatusTone } from "@/lib/order-status";
 
-type OrderWithDetails = Order & {
-  items: OrderItem[];
-  statusHistory: OrderStatusHistory[];
+type OrderWithDetails = Pick<
+  Order,
+  | "id"
+  | "orderNumber"
+  | "createdAt"
+  | "orderStatus"
+  | "paymentStatus"
+  | "subtotal"
+  | "deliveryFee"
+  | "totalAmount"
+  | "deliveryAddressSnapshot"
+  | "latitude"
+  | "longitude"
+  | "cancelledReason"
+> & {
+  items: Pick<OrderItem, "id" | "quantity" | "productNameSnapshot" | "lineTotal">[];
+  statusHistory: Pick<OrderStatusHistory, "id" | "newStatus" | "createdAt" | "note">[];
 };
 
 export function OrderDetailCard({ order, currency }: { order: OrderWithDetails; currency: string }) {

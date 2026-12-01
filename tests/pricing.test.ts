@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import { priceCart, type RawCartItem } from "@/lib/pricing";
 
 function fakeClient(products: unknown[]) {
+  const chain = {
+    where: () => chain,
+    include: () => chain,
+    all: async () => products,
+  };
   return {
-    product: { findMany: async () => products },
+    public: { Product: chain },
   } as unknown as Parameters<typeof priceCart>[1];
 }
 

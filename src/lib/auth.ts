@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ForbiddenError, UnauthorizedError } from "@/lib/api";
 import {
@@ -21,10 +20,9 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
 export async function requireUser() {
   const session = await getSession();
   if (!session) throw new UnauthorizedError();
-  const user = await db.user.findUnique({
-    where: { id: session.sub },
-    select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true },
-  });
+  const user = await db.orm.public.User.whereUnique({ id: session.sub })
+    .select("id", "firstName", "lastName", "email", "role", "isActive")
+    .first();
   if (!user || !user.isActive) throw new UnauthorizedError("Your account is not active.");
   return user;
 }
@@ -49,23 +47,22 @@ export async function clearSessionCookie() {
 /** Merge a guest cart into the user's cart after sign-in. */
 export async function mergeGuestCart(userId: string, sessionIdentifier?: string | null) {
   if (!sessionIdentifier) return;
-  const guestCart = await db.cart.findUnique({
-    where: { sessionIdentifier },
-    include: { items: true },
-  });
+  const guestCart = await db.orm.public.Cart.where({ sessionIdentifier })
+    .include("items")
+    .first();
   if (!guestCart || guestCart.items.length === 0) return;
 
-  const userCart = await db.cart.findUnique({ where: { userId } });
+  const userCart = await db.orm.public.Cart.where({ userId }).first();
   if (!userCart) {
-    await db.cart.update({
-      where: { id: guestCart.id },
-      data: { userId, sessionIdentifier: null },
+    await db.orm.public.Cart.where({ id: guestCart.id }).update({
+      userId,
+      sessionIdentifier: null,
     });
     return;
   }
 
-  await db.$transaction(async (tx) => {
-    const userItems = await tx.cartItem.findMany({ where: { cartId: userCart.id } });
+  await db.transaction(async (tx) => {
+    const userItems = await tx.orm.public.CartItem.where({ cartId: userCart.id }).all();
     for (const item of guestCart.items) {
       const existing = userItems.find(
         (candidate) =>
@@ -74,22 +71,19 @@ export async function mergeGuestCart(userId: string, sessionIdentifier?: string 
           JSON.stringify(candidate.selectedAddOns) === JSON.stringify(item.selectedAddOns),
       );
       if (existing) {
-        await tx.cartItem.update({
-          where: { id: existing.id },
-          data: { quantity: { increment: item.quantity } },
+        await tx.orm.public.CartItem.where({ id: existing.id }).update({
+          quantity: existing.quantity + item.quantity,
         });
       } else {
-        await tx.cartItem.create({
-          data: {
-            cartId: userCart.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            selectedAddOns: item.selectedAddOns as Prisma.InputJsonValue,
-            quantity: item.quantity,
-          },
+        await tx.orm.public.CartItem.create({
+          cartId: userCart.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          selectedAddOns: item.selectedAddOns,
+          quantity: item.quantity,
         });
       }
     }
-    await tx.cart.delete({ where: { id: guestCart.id } });
+    await tx.orm.public.Cart.where({ id: guestCart.id }).delete();
   });
 }

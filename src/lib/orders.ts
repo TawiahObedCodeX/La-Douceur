@@ -1,7 +1,7 @@
-import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { ApiError, ConflictError } from "@/lib/api";
 import { STATUS_LABELS } from "@/lib/order-status";
 import { db } from "@/lib/db";
+import type { OrderStatus } from "@/lib/types";
 import { getCartView } from "@/lib/cart";
 import { priceCart } from "@/lib/pricing";
 import { resolveDelivery } from "@/lib/delivery";
@@ -67,9 +67,9 @@ export async function placeOrder(input: CheckoutInput) {
     settings,
   });
 
-  const order = await db.$transaction(async (tx) => {
+  const order = await db.transaction(async (tx) => {
     // Re-price inside the transaction so concurrent catalogue changes cannot alter totals.
-    const pricing = await priceCart(cart.items, tx);
+    const pricing = await priceCart(cart.items, tx.orm);
     if (pricing.hasErrors || pricing.items.length === 0) {
       throw new ApiError("Some items in your cart are no longer available. Please review your cart.", 400, "CART_INVALID");
     }
@@ -85,94 +85,87 @@ export async function placeOrder(input: CheckoutInput) {
 
     let addressId: string | null = null;
     if (input.saveAddress && session?.sub) {
-      const created = await tx.address.create({
-        data: {
-          userId: session.sub,
-          ...addressSnapshot,
-          latitude: input.latitude ?? null,
-          longitude: input.longitude ?? null,
-        },
+      const created = await tx.orm.public.Address.create({
+        userId: session.sub,
+        ...addressSnapshot,
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
       });
       addressId = created.id;
     }
 
     let orderNumber = generateOrderNumber();
     for (let attempt = 0; attempt < 5; attempt++) {
-      const existing = await tx.order.findUnique({ where: { orderNumber } });
+      const existing = await tx.orm.public.Order.where({ orderNumber }).first();
       if (!existing) break;
       orderNumber = generateOrderNumber();
     }
 
-    const created = await tx.order.create({
-      data: {
-        orderNumber,
-        trackingToken: randomToken(24),
-        userId: session?.sub ?? null,
-        addressId,
-        deliveryZoneId: finalDelivery.zoneId,
-        customerName: `${input.customerFirstName} ${input.customerLastName}`,
-        customerEmail: input.customerEmail,
-        customerPhone: input.customerPhone,
-        deliveryAddressSnapshot: {
-          ...addressSnapshot,
-          deliveryZoneName: finalDelivery.zoneName,
-          requiresConfirmation: finalDelivery.requiresConfirmation,
-        } as Prisma.InputJsonValue,
-        deliveryZoneNameSnapshot: finalDelivery.zoneName,
-        latitude: input.latitude ?? null,
-        longitude: input.longitude ?? null,
-        subtotal: pricing.subtotal,
-        deliveryFee: finalDelivery.fee,
-        totalAmount: pricing.subtotal + finalDelivery.fee,
-        paymentStatus: PaymentStatus.PENDING,
-        paymentMethod: null,
-        paymentReference: null,
-        customerNotes: input.customerNotes || null,
-        items: {
-          create: pricing.items.map((item) => ({
+    const totalAmount = pricing.subtotal + finalDelivery.fee;
+    const created = await tx.orm.public.Order.include("items").create({
+      orderNumber,
+      trackingToken: randomToken(24),
+      userId: session?.sub ?? null,
+      addressId,
+      deliveryZoneId: finalDelivery.zoneId,
+      customerName: `${input.customerFirstName} ${input.customerLastName}`,
+      customerEmail: input.customerEmail,
+      customerPhone: input.customerPhone,
+      deliveryAddressSnapshot: {
+        ...addressSnapshot,
+        deliveryZoneName: finalDelivery.zoneName,
+        requiresConfirmation: finalDelivery.requiresConfirmation,
+      },
+      deliveryZoneNameSnapshot: finalDelivery.zoneName,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
+      subtotal: pricing.subtotal,
+      deliveryFee: finalDelivery.fee,
+      totalAmount,
+      paymentStatus: "PENDING",
+      paymentMethod: null,
+      paymentReference: null,
+      customerNotes: input.customerNotes || null,
+      items: (items) =>
+        items.create(
+          pricing.items.map((item) => ({
             productId: item.productId,
             productNameSnapshot: item.productName,
             productSlugSnapshot: item.slug,
             productImageSnapshot: item.image,
             unitPriceSnapshot: item.unitPrice,
             quantity: item.quantity,
-            selectedVariantSnapshot: item.variantName ? { name: item.variantName } : Prisma.JsonNull,
-            selectedAddOnsSnapshot: item.addOnNames as Prisma.InputJsonValue,
+            selectedVariantSnapshot: item.variantName ? { name: item.variantName } : null,
+            selectedAddOnsSnapshot: item.addOnNames,
             lineTotal: item.lineTotal,
           })),
-        },
-        statusHistory: {
-          create: {
-            previousStatus: null,
-            newStatus: "ORDER_PLACED",
-            changedById: session?.sub ?? null,
-            note: "Order submitted by customer.",
-          },
-        },
-        payments: {
-          create: {
-            provider: "NONE",
-            status: "NOT_APPLICABLE",
-            amount: pricing.subtotal + finalDelivery.fee,
-            currency: settings.currency,
-            paymentMethod: null,
-            paymentReference: null,
-          },
-        },
-      },
-      include: { items: true },
+        ),
+      statusHistory: (history) =>
+        history.create({
+          previousStatus: null,
+          newStatus: "ORDER_PLACED",
+          changedById: session?.sub ?? null,
+          note: "Order submitted by customer.",
+        }),
+      payments: (payments) =>
+        payments.create({
+          provider: "NONE",
+          status: "NOT_APPLICABLE",
+          amount: totalAmount,
+          currency: settings.currency,
+          paymentMethod: null,
+          paymentReference: null,
+        }),
     });
 
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await tx.orm.public.CartItem.where({ cartId: cart.id }).deleteAll();
     if (session?.sub) {
-      await tx.auditLog.create({
-        data: {
-          userId: session.sub,
-          action: "ORDER_PLACED",
-          entityType: "Order",
-          entityId: created.id,
-          details: { orderNumber: created.orderNumber } as Prisma.InputJsonValue,
-        },
+      await tx.orm.public.AuditLog.create({
+        userId: session.sub,
+        action: "ORDER_PLACED",
+        entityType: "Order",
+        entityId: created.id,
+        details: { orderNumber: created.orderNumber },
       });
     }
 
@@ -194,15 +187,17 @@ export async function placeOrder(input: CheckoutInput) {
 }
 
 export async function getOrderForCustomer(orderId: string, userId: string) {
-  return db.order.findFirst({
-    where: { id: orderId, userId },
-    include: { items: true, statusHistory: { orderBy: { createdAt: "asc" } }, deliveryZone: true },
-  });
+  return db.orm.public.Order.where({ id: orderId, userId })
+    .include("items")
+    .include("statusHistory", (history) => history.orderBy((entry) => entry.createdAt.asc()))
+    .include("deliveryZone")
+    .first();
 }
 
 export async function getOrderByTrackingToken(token: string) {
-  return db.order.findUnique({
-    where: { trackingToken: token },
-    include: { items: true, statusHistory: { orderBy: { createdAt: "asc" } }, deliveryZone: true },
-  });
+  return db.orm.public.Order.where({ trackingToken: token })
+    .include("items")
+    .include("statusHistory", (history) => history.orderBy((entry) => entry.createdAt.asc()))
+    .include("deliveryZone")
+    .first();
 }

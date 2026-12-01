@@ -1,4 +1,4 @@
-import { ApiError, fail, ok, parseJson } from "@/lib/api";
+import { ApiError, fail, NotFoundError, ok, parseJson } from "@/lib/api";
 import { adminContext, audit } from "@/lib/admin-api";
 import { db } from "@/lib/db";
 import { categorySchema } from "@/lib/validation";
@@ -10,7 +10,8 @@ export async function PATCH(request: Request, { params }: Context) {
     const admin = await adminContext();
     const { id } = await params;
     const input = categorySchema.partial().parse(await parseJson(request));
-    const category = await db.category.update({ where: { id }, data: input });
+    const category = await db.orm.public.Category.where({ id }).update(input);
+    if (!category) throw new NotFoundError("Category not found.");
     await audit({
       userId: admin.id,
       action: "CATEGORY_UPDATED",
@@ -28,11 +29,14 @@ export async function DELETE(_request: Request, { params }: Context) {
   try {
     const admin = await adminContext();
     const { id } = await params;
-    const count = await db.product.count({ where: { categoryId: id } });
-    if (count > 0) {
+    const { total } = await db.orm.public.Product.where({ categoryId: id }).aggregate((agg) => ({
+      total: agg.count(),
+    }));
+    if (total > 0) {
       throw new ApiError("Archive the category instead: it still has products.", 409, "CATEGORY_IN_USE");
     }
-    await db.category.delete({ where: { id } });
+    const deleted = await db.orm.public.Category.where({ id }).delete();
+    if (!deleted) throw new NotFoundError("Category not found.");
     await audit({ userId: admin.id, action: "CATEGORY_DELETED", entityType: "Category", entityId: id });
     return ok({ deleted: true });
   } catch (error) {

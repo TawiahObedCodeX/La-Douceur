@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { Category, Product, ProductVariant } from "@prisma/client";
+import type { Category, Product } from "@/lib/types";
 import { ArrowUpRight, Clock3 } from "lucide-react";
 import { Badge } from "@/components/ui/display";
 import { formatMoney } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { QuickAddButton } from "@/components/products/quick-add-button";
 export type ProductCardData = Pick<
   Product,
   "id" | "name" | "slug" | "description" | "image" | "basePrice" | "salePrice" | "isAvailable" | "isFeatured" | "preparationTime"
-> & { category?: Pick<Category, "name"> | null; variants?: ProductVariant[] };
+> & { category?: Pick<Category, "name"> | null; variants?: { isAvailable: boolean }[] };
 
 export function ProductCard({
   product,

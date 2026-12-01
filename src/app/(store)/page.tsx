@@ -12,20 +12,24 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const [settings, categories, featured, popular, activeZoneCount, session] = await Promise.all([
     getSettings(),
-    db.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    db.product.findMany({
-      where: { isAvailable: true, isFeatured: true, archivedAt: null },
-      include: { category: true, variants: true },
-      orderBy: { createdAt: "asc" },
-      take: 3,
-    }),
-    db.product.findMany({
-      where: { isAvailable: true, archivedAt: null },
-      include: { category: true, variants: true },
-      orderBy: { popularityScore: "desc" },
-      take: 3,
-    }),
-    db.deliveryZone.count({ where: { isActive: true } }),
+    db.orm.public.Category.where({ isActive: true })
+      .orderBy((category) => category.sortOrder.asc())
+      .all(),
+    db.orm.public.Product.where({ isAvailable: true, isFeatured: true, archivedAt: null })
+      .include("category")
+      .include("variants")
+      .orderBy((product) => product.createdAt.asc())
+      .limit(3)
+      .all(),
+    db.orm.public.Product.where({ isAvailable: true, archivedAt: null })
+      .include("category")
+      .include("variants")
+      .orderBy((product) => product.popularityScore.desc())
+      .limit(3)
+      .all(),
+    db.orm.public.DeliveryZone.where({ isActive: true })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then((result) => result.total),
     getSession(),
   ]);
 

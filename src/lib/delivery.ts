@@ -56,7 +56,7 @@ export async function resolveDelivery(options: {
     throw new ApiError("Delivery is currently unavailable. Please contact us.", 403, "DELIVERY_DISABLED");
   }
 
-  const zones = await db.deliveryZone.findMany({ where: { isActive: true } });
+  const zones = await db.orm.public.DeliveryZone.where({ isActive: true }).all();
   let zone =
     requestedZoneId !== undefined && requestedZoneId !== null
       ? zones.find((candidate) => candidate.id === requestedZoneId)

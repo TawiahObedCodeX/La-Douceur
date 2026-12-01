@@ -19,12 +19,11 @@ export default async function AccountPage() {
     redirect("/account/login");
   }
   const [orders, settings] = await Promise.all([
-    db.order.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: "desc" },
-      include: { items: true },
-      take: 50,
-    }),
+    db.orm.public.Order.where({ userId: user.id })
+      .orderBy((order) => order.createdAt.desc())
+      .include("items")
+      .limit(50)
+      .all(),
     getSettings(),
   ]);
 

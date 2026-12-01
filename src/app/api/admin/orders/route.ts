@@ -1,7 +1,8 @@
-import { Prisma } from "@prisma/client";
+import { or } from "@prisma/orm-postgres/orm-client";
 import { fail, ok } from "@/lib/api";
 import { adminContext } from "@/lib/admin-api";
 import { db } from "@/lib/db";
+import type { OrderStatus } from "@/lib/types";
 
 export async function GET(request: Request) {
   try {
@@ -14,36 +15,30 @@ export async function GET(request: Request) {
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
 
-    const where: Prisma.OrderWhereInput = {
-      ...(status ? { orderStatus: status as Prisma.OrderWhereInput["orderStatus"] } : {}),
-      ...(search
-        ? {
-            OR: [
-              { orderNumber: { contains: search, mode: "insensitive" } },
-              { customerEmail: { contains: search, mode: "insensitive" } },
-              { customerPhone: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-      ...(from || to
-        ? {
-            createdAt: {
-              ...(from ? { gte: new Date(from) } : {}),
-              ...(to ? { lte: new Date(to) } : {}),
-            },
-          }
-        : {}),
-    };
+    let matching = db.orm.public.Order;
+    if (status) matching = matching.where({ orderStatus: status as OrderStatus });
+    if (search) {
+      const term = `%${search}%`;
+      matching = matching.where((order) =>
+        or(
+          order.orderNumber.ilike(term),
+          order.customerEmail.ilike(term),
+          order.customerPhone.ilike(term),
+        ),
+      );
+    }
+    if (from) matching = matching.where((order) => order.createdAt.gte(new Date(from)));
+    if (to) matching = matching.where((order) => order.createdAt.lte(new Date(to)));
 
     const [orders, total] = await Promise.all([
-      db.order.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: { items: true, user: { select: { firstName: true, lastName: true, email: true } } },
-      }),
-      db.order.count({ where }),
+      matching
+        .orderBy((order) => order.createdAt.desc())
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .include("items")
+        .include("user", (user) => user.select("firstName", "lastName", "email"))
+        .all(),
+      matching.aggregate((agg) => ({ total: agg.count() })).then((result) => result.total),
     ]);
     return ok({ orders, total, page, pageSize });
   } catch (error) {

@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
-import type { Role } from "@prisma/client";
+import type { Role } from "@/lib/types";
 
 export const SESSION_COOKIE = "ld_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7;

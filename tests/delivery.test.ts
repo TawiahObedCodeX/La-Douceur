@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { distanceKm, resolveDelivery } from "@/lib/delivery";
@@ -14,7 +15,9 @@ function settings(overrides: Partial<typeof DEFAULT_SETTINGS> = {}) {
 }
 
 function mockZones(zones: unknown[]) {
-  vi.spyOn(db.deliveryZone, "findMany").mockResolvedValue(zones as never);
+  vi.spyOn(db.orm.public.DeliveryZone, "where").mockReturnValue({
+    all: async () => zones,
+  } as never);
 }
 
 function zone(overrides: Record<string, unknown> = {}) {

@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 export async function getSettings() {
-  const settings = await db.storeSettings.findFirst();
+  const settings = await db.orm.public.StoreSettings.first();
   if (!settings) return DEFAULT_SETTINGS;
   return {
     ...settings,

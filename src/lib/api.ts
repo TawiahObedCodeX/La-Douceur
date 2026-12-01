@@ -1,7 +1,20 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import { Prisma } from "@prisma/client";
 import { firstZodError } from "@/lib/validation";
+
+function errorCode(error: unknown) {
+  if (error && typeof error === "object" && "code" in error) {
+    return (error as { code?: unknown }).code;
+  }
+  return undefined;
+}
+
+function sqlState(error: unknown) {
+  if (error && typeof error === "object" && "sqlState" in error) {
+    return (error as { sqlState?: unknown }).sqlState;
+  }
+  return undefined;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -54,19 +67,17 @@ export function fail(error: unknown) {
       { status: 400 },
     );
   }
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002") {
-      return NextResponse.json(
-        { ok: false, error: { message: "A record with this value already exists.", code: "DUPLICATE" } },
-        { status: 409 },
-      );
-    }
-    if (error.code === "P2025") {
-      return NextResponse.json(
-        { ok: false, error: { message: "Resource not found.", code: "NOT_FOUND" } },
-        { status: 404 },
-      );
-    }
+  if (sqlState(error) === "23505") {
+    return NextResponse.json(
+      { ok: false, error: { message: "A record with this value already exists.", code: "DUPLICATE" } },
+      { status: 409 },
+    );
+  }
+  if (errorCode(error) === "RUNTIME.NO_ROWS") {
+    return NextResponse.json(
+      { ok: false, error: { message: "Resource not found.", code: "NOT_FOUND" } },
+      { status: 404 },
+    );
   }
   console.error("Unhandled API error:", error);
   return NextResponse.json(

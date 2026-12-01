@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (!cart) throw new ApiError("Unable to create a cart.", 500, "CART_ERROR");
 
     const addOnIds = sortedIds(input.addOnIds);
-    const items = await db.cartItem.findMany({ where: { cartId: cart.id } });
+    const items = await db.orm.public.CartItem.where({ cartId: cart.id }).all();
     const match = items.find(
       (item) =>
         item.productId === input.productId &&
@@ -34,26 +34,22 @@ export async function POST(request: Request) {
     );
 
     if (match) {
-      await db.cartItem.update({
-        where: { id: match.id },
-        data: { quantity: { increment: input.quantity } },
+      await db.orm.public.CartItem.where({ id: match.id }).update({
+        quantity: match.quantity + input.quantity,
       });
     } else {
-      await db.cartItem.create({
-        data: {
-          cartId: cart.id,
-          productId: input.productId,
-          variantId: input.variantId ?? null,
-          selectedAddOns: addOnIds,
-          quantity: input.quantity,
-        },
+      await db.orm.public.CartItem.create({
+        cartId: cart.id,
+        productId: input.productId,
+        variantId: input.variantId ?? null,
+        selectedAddOns: addOnIds,
+        quantity: input.quantity,
       });
     }
 
-    const fresh = await db.cart.findUnique({
-      where: { id: cart.id },
-      include: { items: { orderBy: { createdAt: "asc" } } },
-    });
+    const fresh = await db.orm.public.Cart.whereUnique({ id: cart.id })
+      .include("items", (freshItems) => freshItems.orderBy((item) => item.createdAt.asc()))
+      .first();
     const pricing = fresh ? await priceCart(fresh.items) : null;
     const settings = await getSettings();
     return ok({ cartId: cart.id, pricing, currency: settings.currency }, 201);

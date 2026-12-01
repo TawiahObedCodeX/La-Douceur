@@ -7,10 +7,8 @@
  * the business must configure real zones, fees and minimums. No testimonials are seeded.
  */
 import "dotenv/config";
-import { PrismaClient, Role, PaymentStatus } from "@prisma/client";
+import { db } from "../src/lib/db";
 import bcrypt from "bcryptjs";
-
-const prisma = new PrismaClient();
 
 const phases = [
   ["Project Audit and Technical Planning", "Inspect codebase and establish architecture"],
@@ -267,65 +265,71 @@ const addOnGroups: Record<string, Array<{ name: string; description: string; pri
   ],
 };
 
+const completionNote =
+  "Completed 2026-11-28. Verified with automated tests, typecheck, production build and live end-to-end smoke checks. See ROADMAP.md for details.";
+
 async function main() {
   console.log("Seeding La Douceur development data…");
 
   for (const [index, [title, description]] of phases.entries()) {
-    await prisma.projectPhase.upsert({
-      where: { phaseNumber: index },
-      create: {
-        phaseNumber: index,
-        title,
-        description,
-        status: "COMPLETED",
-        completionPercentage: 100,
-        dependencies: index === 0 ? [] : [index - 1],
-        completedAt: new Date(),
-        notes: "Completed 2026-11-28. Verified with automated tests, typecheck, production build and live end-to-end smoke checks. See ROADMAP.md for details.",
-      },
-      update: {
-        title,
-        description,
-        status: "COMPLETED",
-        completionPercentage: 100,
-        dependencies: index === 0 ? [] : [index - 1],
-        completedAt: new Date(),
-        notes: "Completed 2026-11-28. Verified with automated tests, typecheck, production build and live end-to-end smoke checks. See ROADMAP.md for details.",
-      },
-    });
+    const fields = {
+      title,
+      description,
+      status: "COMPLETED" as const,
+      completionPercentage: 100,
+      dependencies: index === 0 ? [] : [index - 1],
+      completedAt: new Date(),
+      notes: completionNote,
+    };
+    const existing = await db.orm.public.ProjectPhase.where({ phaseNumber: index }).first();
+    if (existing) {
+      await db.orm.public.ProjectPhase.where({ id: existing.id }).update(fields);
+    } else {
+      await db.orm.public.ProjectPhase.create({ phaseNumber: index, ...fields });
+    }
   }
 
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "LocalDevAdmin123!";
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@ladouceur.local";
   const adminHash = await bcrypt.hash(adminPassword, 12);
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    create: {
+  const existingAdmin = await db.orm.public.User.where({ email: adminEmail }).first();
+  if (existingAdmin) {
+    await db.orm.public.User.where({ id: existingAdmin.id }).update({
+      role: "ADMIN",
+      passwordHash: adminHash,
+      isActive: true,
+    });
+  } else {
+    await db.orm.public.User.create({
       firstName: "Store",
       lastName: "Administrator",
       email: adminEmail,
       phone: null,
       passwordHash: adminHash,
-      role: Role.ADMIN,
-    },
-    update: { role: Role.ADMIN, passwordHash: adminHash, isActive: true },
-  });
+      role: "ADMIN",
+    });
+  }
 
   const customerHash = await bcrypt.hash("LocalDevCustomer123!", 12);
-  await prisma.user.upsert({
-    where: { email: "customer@ladouceur.local" },
-    create: {
+  const existingCustomer = await db.orm.public.User.where({
+    email: "customer@ladouceur.local",
+  }).first();
+  if (existingCustomer) {
+    await db.orm.public.User.where({ id: existingCustomer.id }).update({
+      passwordHash: customerHash,
+      isActive: true,
+    });
+  } else {
+    await db.orm.public.User.create({
       firstName: "Demo",
       lastName: "Customer",
       email: "customer@ladouceur.local",
       passwordHash: customerHash,
-      role: Role.CUSTOMER,
-    },
-    update: { passwordHash: customerHash, isActive: true },
-  });
+      role: "CUSTOMER",
+    });
+  }
 
-  await prisma.storeSettings.upsert({
-    where: { id: "store-settings" },
+  await db.orm.public.StoreSettings.upsert({
     create: {
       id: "store-settings",
       businessName: "La Douceur",
@@ -343,20 +347,21 @@ async function main() {
       generalContent: { testimonials: [] },
     },
     update: {},
+    conflictOn: { id: "store-settings" },
   });
 
-  await prisma.deliveryZone.upsert({
-    where: { name: "Development sample zone — configure before launch" },
-    create: {
-      name: "Development sample zone — configure before launch",
+  const zoneName = "Development sample zone — configure before launch";
+  const existingZone = await db.orm.public.DeliveryZone.where({ name: zoneName }).first();
+  if (!existingZone) {
+    await db.orm.public.DeliveryZone.create({
+      name: zoneName,
       description: "INACTIVE placeholder. Replace with real admin-configured delivery zones.",
       deliveryFee: 0,
       minimumOrderAmount: 0,
       estimatedDeliveryMinutes: null,
       isActive: false,
-    },
-    update: {},
-  });
+    });
+  }
 
   const categoryMeta = [
     { slug: "smoothies", name: "Smoothies", image: "/images/category-smoothies.jpg", description: "Freshly blended fruit smoothies." },
@@ -368,21 +373,18 @@ async function main() {
 
   const groupIds: Record<string, string> = {};
   for (const [groupName, addOns] of Object.entries(addOnGroups)) {
-    const group = await prisma.addOnGroup.upsert({
-      where: { id: `${groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-group` },
-      create: {
-        id: `${groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-group`,
-        name: groupName,
-        sortOrder: 0,
-      },
+    const groupId = `${groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-group`;
+    const group = await db.orm.public.AddOnGroup.upsert({
+      create: { id: groupId, name: groupName, sortOrder: 0 },
       update: {},
+      conflictOn: { id: groupId },
     });
     groupIds[groupName] = group.id;
     for (const [index, addOn] of addOns.entries()) {
-      await prisma.addOn.upsert({
-        where: { id: `${group.id}-${index}` },
+      const addOnId = `${group.id}-${index}`;
+      await db.orm.public.AddOn.upsert({
         create: {
-          id: `${group.id}-${index}`,
+          id: addOnId,
           groupId: group.id,
           name: addOn.name,
           description: addOn.description,
@@ -390,19 +392,25 @@ async function main() {
           sortOrder: index,
         },
         update: { additionalPrice: addOn.price, description: addOn.description },
+        conflictOn: { id: addOnId },
       });
     }
   }
 
   for (const [categoryIndex, meta] of categoryMeta.entries()) {
-    const category = await prisma.category.upsert({
-      where: { slug: meta.slug },
-      create: { ...meta, sortOrder: categoryIndex },
-      update: { name: meta.name, image: meta.image, description: meta.description, sortOrder: categoryIndex },
-    });
+    const existingCategory = await db.orm.public.Category.where({ slug: meta.slug }).first();
+    const category = existingCategory
+      ? await db.orm.public.Category.where({ id: existingCategory.id }).update({
+          name: meta.name,
+          image: meta.image,
+          description: meta.description,
+          sortOrder: categoryIndex,
+        })
+      : await db.orm.public.Category.create({ ...meta, sortOrder: categoryIndex });
+    if (!category) throw new Error(`Could not save category ${meta.slug}.`);
 
     for (const product of productsByCategory[meta.slug]) {
-      const existing = await prisma.product.findUnique({ where: { slug: product.slug } });
+      const existing = await db.orm.public.Product.where({ slug: product.slug }).first();
       const data = {
         categoryId: category.id,
         name: product.name,
@@ -420,30 +428,33 @@ async function main() {
         popularityScore: product.popularity,
       };
       const saved = existing
-        ? await prisma.product.update({ where: { id: existing.id }, data })
-        : await prisma.product.create({ data: { ...data, slug: product.slug } });
+        ? await db.orm.public.Product.where({ id: existing.id }).update(data)
+        : await db.orm.public.Product.create({ ...data, slug: product.slug });
+      if (!saved) throw new Error(`Could not save product ${product.slug}.`);
 
-      await prisma.productImage.deleteMany({ where: { productId: saved.id } });
-      await prisma.productImage.create({
-        data: { productId: saved.id, imageUrl: product.image, altText: product.name, sortOrder: 0 },
+      await db.orm.public.ProductImage.where({ productId: saved.id }).deleteAll();
+      await db.orm.public.ProductImage.create({
+        productId: saved.id,
+        imageUrl: product.image,
+        altText: product.name,
+        sortOrder: 0,
       });
 
-      await prisma.productVariant.deleteMany({ where: { productId: saved.id } });
+      await db.orm.public.ProductVariant.where({ productId: saved.id }).deleteAll();
       for (const [index, variant] of product.variants.entries()) {
-        await prisma.productVariant.create({
-          data: {
-            productId: saved.id,
-            name: variant.name,
-            additionalPrice: variant.price,
-            sortOrder: index,
-          },
+        await db.orm.public.ProductVariant.create({
+          productId: saved.id,
+          name: variant.name,
+          additionalPrice: variant.price,
+          sortOrder: index,
         });
       }
 
-      await prisma.productAddOnGroup.deleteMany({ where: { productId: saved.id } });
+      await db.orm.public.ProductAddOnGroup.where({ productId: saved.id }).deleteAll();
       for (const groupName of product.groups) {
-        await prisma.productAddOnGroup.create({
-          data: { productId: saved.id, groupId: groupIds[groupName] },
+        await db.orm.public.ProductAddOnGroup.create({
+          productId: saved.id,
+          groupId: groupIds[groupName],
         });
       }
     }
@@ -460,5 +471,5 @@ main()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await db.close();
   });

@@ -27,10 +27,10 @@ export default async function TrackPage({ searchParams }: { searchParams: Params
 
   let order = null;
   if (token) {
-    order = await db.order.findUnique({
-      where: { trackingToken: token },
-      include: { items: true, statusHistory: { orderBy: { createdAt: "asc" } } },
-    });
+    order = await db.orm.public.Order.where({ trackingToken: token })
+      .include("items")
+      .include("statusHistory", (history) => history.orderBy((entry) => entry.createdAt.asc()))
+      .first();
   }
 
   return (

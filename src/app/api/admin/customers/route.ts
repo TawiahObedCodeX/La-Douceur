@@ -5,21 +5,17 @@ import { db } from "@/lib/db";
 export async function GET() {
   try {
     await adminContext();
-    const customers = await db.user.findMany({
-      where: { role: "CUSTOMER" },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        phone: true,
-        isActive: true,
-        createdAt: true,
-        _count: { select: { orders: true } },
-      },
+    const customers = await db.orm.public.User.where({ role: "CUSTOMER" })
+      .orderBy((user) => user.createdAt.desc())
+      .select("id", "firstName", "lastName", "email", "phone", "isActive", "createdAt")
+      .include("orders", (orders) => orders.count())
+      .all();
+    return ok({
+      customers: customers.map(({ orders, ...customer }) => ({
+        ...customer,
+        _count: { orders },
+      })),
     });
-    return ok({ customers });
   } catch (error) {
     return fail(error);
   }

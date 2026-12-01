@@ -4,19 +4,20 @@
 	"private": true,
 	"scripts": {
 		"dev": "next dev",
-		"build": "prisma generate && next build",
+		"build": "prisma contract emit && next build",
 		"start": "next start",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"db:generate": "prisma generate",
-		"db:migrate": "prisma migrate dev",
-		"db:deploy": "prisma migrate deploy",
-		"db:seed": "prisma db seed",
-		"db:studio": "prisma studio"
+		"db:contract": "prisma contract emit",
+		"db:init": "prisma db init",
+		"db:sign": "prisma db sign",
+		"db:verify": "prisma db verify",
+		"db:plan": "prisma migration plan",
+		"db:migrate": "prisma db migrate",
+		"db:seed": "tsx prisma/seed.ts"
 	},
 	"dependencies": {
-		"@prisma/client": "6.19.3",
 		"@prisma/orm-postgres": "8.0.0-rc.25",
 		"bcryptjs": "3.0.2",
 		"clsx": "2.1.1",

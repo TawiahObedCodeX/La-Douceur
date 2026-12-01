@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ORDER_FLOW, STATUS_LABELS, orderStatusTone as toneFor } from "@/lib/order-status";
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "@/lib/types";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("card-surface", className)}>{children}</div>;

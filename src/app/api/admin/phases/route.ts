@@ -1,4 +1,4 @@
-import { fail, ok, parseJson } from "@/lib/api";
+import { fail, NotFoundError, ok, parseJson } from "@/lib/api";
 import { adminContext, audit } from "@/lib/admin-api";
 import { db } from "@/lib/db";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import { z } from "zod";
 export async function GET() {
   try {
     await adminContext();
-    const phases = await db.projectPhase.findMany({ orderBy: { phaseNumber: "asc" } });
+    const phases = await db.orm.public.ProjectPhase.orderBy((phase) => phase.phaseNumber.asc()).all();
     return ok({ phases });
   } catch (error) {
     return fail(error);
@@ -27,13 +27,13 @@ export async function PATCH(request: Request) {
       .object({ phaseNumber: z.number().int().min(0).max(10) })
       .merge(patchSchema)
       .parse(body);
-    const phase = await db.projectPhase.update({
-      where: { phaseNumber },
-      data: {
-        ...input,
-        ...(input.status === "COMPLETED" ? { completedAt: new Date() } : {}),
-      },
+    const existing = await db.orm.public.ProjectPhase.where({ phaseNumber }).first();
+    if (!existing) throw new NotFoundError("Project phase not found.");
+    const phase = await db.orm.public.ProjectPhase.where({ id: existing.id }).update({
+      ...input,
+      ...(input.status === "COMPLETED" ? { completedAt: new Date() } : {}),
     });
+    if (!phase) throw new NotFoundError("Project phase not found.");
     await audit({ userId: admin.id, action: "PHASE_UPDATED", entityType: "ProjectPhase", entityId: phase.id });
     return ok({ phase });
   } catch (error) {

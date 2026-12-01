@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import { or } from "@prisma/orm-postgres/orm-client";
 import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -26,43 +26,43 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
 
   const [settings, categories, session] = await Promise.all([
     getSettings(),
-    db.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    db.orm.public.Category.where({ isActive: true })
+      .orderBy((category) => category.sortOrder.asc())
+      .all(),
     getSession(),
   ]);
   const selectedCategory = categories.find((category) => category.slug === categorySlug);
 
-  const where: Prisma.ProductWhereInput = {
-    archivedAt: null,
-    ...(selectedCategory ? { categoryId: selectedCategory.id } : {}),
-    ...(query
-      ? {
-          OR: [
-            { name: { contains: query, mode: "insensitive" } },
-            { description: { contains: query, mode: "insensitive" } },
-            { ingredients: { contains: query, mode: "insensitive" } },
-          ],
-        }
-      : {}),
-  };
+  let matching = db.orm.public.Product.where({ archivedAt: null });
+  if (selectedCategory) matching = matching.where({ categoryId: selectedCategory.id });
+  if (query) {
+    const term = `%${query}%`;
+    matching = matching.where((product) =>
+      or(
+        product.name.ilike(term),
+        product.description.ilike(term),
+        product.ingredients.ilike(term),
+      ),
+    );
+  }
 
-  const orderBy: Prisma.ProductOrderByWithRelationInput =
+  const ordered =
     sort === "price-asc"
-      ? { basePrice: "asc" }
+      ? matching.orderBy((product) => product.basePrice.asc())
       : sort === "price-desc"
-        ? { basePrice: "desc" }
+        ? matching.orderBy((product) => product.basePrice.desc())
         : sort === "name"
-          ? { name: "asc" }
-          : { popularityScore: "desc" };
+          ? matching.orderBy((product) => product.name.asc())
+          : matching.orderBy((product) => product.popularityScore.desc());
 
   const [products, total] = await Promise.all([
-    db.product.findMany({
-      where,
-      include: { category: true, variants: true },
-      orderBy,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-    db.product.count({ where }),
+    ordered
+      .include("category")
+      .include("variants")
+      .offset((page - 1) * pageSize)
+      .limit(pageSize)
+      .all(),
+    matching.aggregate((agg) => ({ total: agg.count() })).then((result) => result.total),
   ]);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 

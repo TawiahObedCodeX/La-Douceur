@@ -6,11 +6,18 @@ import { categorySchema } from "@/lib/validation";
 export async function GET() {
   try {
     await adminContext();
-    const categories = await db.category.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: { _count: { select: { products: true } } },
+    const categories = await db.orm.public.Category.orderBy([
+      (category) => category.sortOrder.asc(),
+      (category) => category.name.asc(),
+    ])
+      .include("products", (products) => products.count())
+      .all();
+    return ok({
+      categories: categories.map(({ products, ...category }) => ({
+        ...category,
+        _count: { products },
+      })),
     });
-    return ok({ categories });
   } catch (error) {
     return fail(error);
   }
@@ -20,7 +27,7 @@ export async function POST(request: Request) {
   try {
     const admin = await adminContext();
     const input = categorySchema.parse(await parseJson(request));
-    const category = await db.category.create({ data: input });
+    const category = await db.orm.public.Category.create(input);
     await audit({
       userId: admin.id,
       action: "CATEGORY_CREATED",

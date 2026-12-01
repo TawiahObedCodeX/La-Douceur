@@ -10,7 +10,7 @@ export async function POST(request: Request, { params }: Context) {
     const admin = await adminContext();
     const { id } = await params;
     const input = variantSchema.parse(await parseJson(request));
-    const variant = await db.productVariant.create({ data: { ...input, productId: id } });
+    const variant = await db.orm.public.ProductVariant.create({ ...input, productId: id });
     await audit({
       userId: admin.id,
       action: "VARIANT_CREATED",

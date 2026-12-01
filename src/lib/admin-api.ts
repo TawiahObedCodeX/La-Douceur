@@ -1,6 +1,6 @@
-import { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import type { JsonValue } from "@/lib/types";
 
 export async function adminContext() {
   const admin = await requireAdmin();
@@ -12,15 +12,13 @@ export async function audit(options: {
   action: string;
   entityType: string;
   entityId?: string;
-  details?: Record<string, unknown>;
+  details?: JsonValue;
 }) {
-  await db.auditLog.create({
-    data: {
-      userId: options.userId,
-      action: options.action,
-      entityType: options.entityType,
-      entityId: options.entityId ?? null,
-      details: (options.details ?? {}) as Prisma.InputJsonValue,
-    },
+  await db.orm.public.AuditLog.create({
+    userId: options.userId,
+    action: options.action,
+    entityType: options.entityType,
+    entityId: options.entityId ?? null,
+    details: options.details ?? {},
   });
 }

@@ -13,28 +13,37 @@ export const dynamic = "force-dynamic";
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [product, settings] = await Promise.all([
-    db.product.findUnique({
-      where: { slug },
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: "asc" } },
-        variants: { where: { isAvailable: true }, orderBy: { sortOrder: "asc" } },
-        addOnGroups: { where: { group: { isAvailable: true } }, include: { group: { include: { addOns: { where: { isAvailable: true }, orderBy: { sortOrder: "asc" } } } } } },
-      },
-    }),
+    db.orm.public.Product.where({ slug })
+      .include("category")
+      .include("images", (images) => images.orderBy((image) => image.sortOrder.asc()))
+      .include("variants", (variants) =>
+        variants.where({ isAvailable: true }).orderBy((variant) => variant.sortOrder.asc()),
+      )
+      .include("addOnGroups", (links) =>
+        links
+          .where((link) => link.group.some({ isAvailable: true }))
+          .include("group", (group) =>
+            group.include("addOns", (addOns) =>
+              addOns.where({ isAvailable: true }).orderBy((addOn) => addOn.sortOrder.asc()),
+            ),
+          ),
+      )
+      .first(),
     getSettings(),
   ]);
   if (!product || product.archivedAt) notFound();
 
   const price = product.salePrice ?? product.basePrice;
-  const addOns = product.addOnGroups.flatMap((link) =>
-    link.group.addOns.map((addOn) => ({
+  const addOns = product.addOnGroups.flatMap((link) => {
+    const group = link.group;
+    if (!group) return [];
+    return group.addOns.map((addOn) => ({
       id: addOn.id,
       name: addOn.name,
       additionalPrice: addOn.additionalPrice,
-      groupName: link.group.name,
-    })),
-  );
+      groupName: group.name,
+    }));
+  });
 
   return (
     <div className="page-container section-spacing">

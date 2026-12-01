@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   try {
     rateLimit(clientKey(request, "login"), 10, 60_000);
     const input = loginSchema.parse(await parseJson(request));
-    const user = await db.user.findUnique({ where: { email: input.email } });
+    const user = await db.orm.public.User.where({ email: input.email }).first();
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
       throw new ApiError("Incorrect email or password.", 401, "INVALID_CREDENTIALS");
     }

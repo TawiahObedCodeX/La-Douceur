@@ -29,16 +29,16 @@ export async function findOrCreateCart(options: {
   sessionIdentifier?: string | null;
 }) {
   if (options.userId) {
-    const existing = await db.cart.findUnique({ where: { userId: options.userId } });
+    const existing = await db.orm.public.Cart.where({ userId: options.userId }).first();
     if (existing) return existing;
-    return db.cart.create({ data: { userId: options.userId } });
+    return db.orm.public.Cart.create({ userId: options.userId });
   }
   if (options.sessionIdentifier) {
-    const existing = await db.cart.findUnique({
-      where: { sessionIdentifier: options.sessionIdentifier },
-    });
+    const existing = await db.orm.public.Cart.where({
+      sessionIdentifier: options.sessionIdentifier,
+    }).first();
     if (existing) return existing;
-    return db.cart.create({ data: { sessionIdentifier: options.sessionIdentifier } });
+    return db.orm.public.Cart.create({ sessionIdentifier: options.sessionIdentifier });
   }
   return null;
 }
@@ -46,15 +46,13 @@ export async function findOrCreateCart(options: {
 export async function getCartView() {
   const { session, guestIdentifier } = await getCartContext();
   const cart = session?.sub
-    ? await db.cart.findUnique({
-        where: { userId: session.sub },
-        include: { items: { orderBy: { createdAt: "asc" } } },
-      })
+    ? await db.orm.public.Cart.where({ userId: session.sub })
+        .include("items", (items) => items.orderBy((item) => item.createdAt.asc()))
+        .first()
     : guestIdentifier
-      ? await db.cart.findUnique({
-          where: { sessionIdentifier: guestIdentifier },
-          include: { items: { orderBy: { createdAt: "asc" } } },
-        })
+      ? await db.orm.public.Cart.where({ sessionIdentifier: guestIdentifier })
+          .include("items", (items) => items.orderBy((item) => item.createdAt.asc()))
+          .first()
       : null;
 
   const pricing: PricingResult = cart

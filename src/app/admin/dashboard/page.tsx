@@ -12,35 +12,27 @@ export const dynamic = "force-dynamic";
 export default async function AdminDashboardPage() {
   const [settings, statusGroups, paidRevenue, recentOrders, popular, unavailable] = await Promise.all([
     getSettings(),
-    db.order.groupBy({ by: ["orderStatus"], _count: { _all: true } }),
-    db.order.aggregate({ where: { paymentStatus: "PAID" }, _sum: { totalAmount: true } }),
-    db.order.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: {
-        id: true,
-        orderNumber: true,
-        customerName: true,
-        orderStatus: true,
-        totalAmount: true,
-        createdAt: true,
-      },
-    }),
-    db.product.findMany({
-      where: { archivedAt: null },
-      orderBy: { popularityScore: "desc" },
-      take: 5,
-      select: { name: true, popularityScore: true },
-    }),
-    db.product.findMany({
-      where: { isAvailable: false, archivedAt: null },
-      take: 5,
-      select: { id: true, name: true },
-    }),
+    db.orm.public.Order.groupBy("orderStatus").aggregate((agg) => ({ count: agg.count() })),
+    db.orm.public.Order.where({ paymentStatus: "PAID" })
+      .aggregate((agg) => ({ total: agg.sum("totalAmount") })),
+    db.orm.public.Order.orderBy((order) => order.createdAt.desc())
+      .limit(8)
+      .select("id", "orderNumber", "customerName", "orderStatus", "totalAmount", "createdAt")
+      .all(),
+    db.orm.public.Product.where({ archivedAt: null })
+      .orderBy((product) => product.popularityScore.desc())
+      .limit(5)
+      .select("name", "popularityScore")
+      .all(),
+    db.orm.public.Product.where({ isAvailable: false, archivedAt: null })
+      .limit(5)
+      .select("id", "name")
+      .all(),
   ]);
 
-  const count = (status: string) => statusGroups.find((group) => group.orderStatus === status)?._count._all ?? 0;
-  const totalOrders = statusGroups.reduce((sum, group) => sum + group._count._all, 0);
+  const count = (status: string) =>
+    statusGroups.find((group) => group.orderStatus === status)?.count ?? 0;
+  const totalOrders = statusGroups.reduce((sum, group) => sum + group.count, 0);
 
   const metrics = [
     { label: "Total orders", value: totalOrders, icon: ClipboardList, tone: "text-ash-700" },
@@ -50,7 +42,7 @@ export default async function AdminDashboardPage() {
     { label: "Cancelled", value: count("CANCELLED"), icon: XCircle, tone: "text-red-700" },
     {
       label: "Paid revenue",
-      value: formatMoney(paidRevenue._sum.totalAmount ?? 0, settings.currency),
+      value: formatMoney(paidRevenue.total ?? 0, settings.currency),
       icon: CircleDollarSign,
       tone: "text-ash-700",
     },

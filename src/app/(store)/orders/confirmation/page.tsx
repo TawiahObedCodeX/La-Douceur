@@ -18,10 +18,10 @@ export default async function ConfirmationPage({ searchParams }: { searchParams:
   if (!token) {
     return <div className="page-container section-spacing"><ErrorState message="No order reference was provided." /></div>;
   }
-  const order = await db.order.findUnique({
-    where: { trackingToken: token },
-    include: { items: true, statusHistory: { orderBy: { createdAt: "asc" } } },
-  });
+  const order = await db.orm.public.Order.where({ trackingToken: token })
+    .include("items")
+    .include("statusHistory", (history) => history.orderBy((entry) => entry.createdAt.asc()))
+    .first();
   if (!order) {
     return <div className="page-container section-spacing"><ErrorState message="We could not find that order. Check your tracking link and try again." /></div>;
   }
