@@ -188,7 +188,7 @@ export default async function HomePage() {
       {/* About */}
       <section className="page-container section-spacing">
         <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="relative min-h-[360px] overflow-hidden rounded-card">
+          <div className="relative min-h-90 overflow-hidden rounded-card">
             <LoadingImage src="/images/category-smoothies.jpg" alt="Freshly prepared drinks" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
           </div>
           <div>

@@ -59,7 +59,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <div className="grid gap-10 lg:grid-cols-2">
         <div className="space-y-4">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-ash-100">
+          <div className="relative aspect-4/3 overflow-hidden rounded-card bg-ash-100">
             {product.image ? (
               <LoadingImage src={product.image} alt={product.name} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
             ) : (

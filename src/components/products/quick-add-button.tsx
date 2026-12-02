@@ -31,7 +31,7 @@ export function QuickAddButton({
         href={signedIn ? productHref : withNext("/account/login", productHref)}
         className={buttonClasses("primary", "sm")}
       >
-        Choose options
+        Add Cart
       </Link>
     );
   }

@@ -134,7 +134,7 @@ export function AddToCartForm({
           </button>
         </div>
         <Button size="lg" onClick={submit} loading={loading} className="flex-1 sm:flex-none">
-          Add to Cart · {formatMoney(unitPrice * quantity, currency)}
+          Add Cart · {formatMoney(unitPrice * quantity, currency)}
         </Button>
       </div>
       <p className="text-xs text-ash-400">
