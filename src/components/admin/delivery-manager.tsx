@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/utils";
+import { LoadingRegion, Skeleton, Spinner } from "@/components/loading/primitives";
+import { LoadError } from "@/components/loading/load-error";
 
 type Zone = {
   id: string;
@@ -46,13 +48,21 @@ export function DeliveryManager({ currency }: { currency: string }) {
   const [zones, setZones] = useState<Zone[]>([]);
   const [form, setForm] = useState({ ...blank });
   const [editing, setEditing] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   async function load() {
+    setLoading(true);
+    setError(null);
     try {
       const data = await apiRequest<{ zones: Zone[] }>("/api/admin/delivery-zones");
       setZones(data.zones);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not load delivery zones.", "error");
+      setError(error instanceof Error ? error.message : "Could not load delivery zones.");
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => { void load(); }, []);
@@ -77,6 +87,7 @@ export function DeliveryManager({ currency }: { currency: string }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    setSaving(true);
     const payload = {
       name: form.name,
       description: form.description,
@@ -102,10 +113,13 @@ export function DeliveryManager({ currency }: { currency: string }) {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not save delivery zone.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function toggle(zone: Zone) {
+    setTogglingId(zone.id);
     try {
       await apiRequest(`/api/admin/delivery-zones/${zone.id}`, {
         method: "PATCH",
@@ -114,6 +128,8 @@ export function DeliveryManager({ currency }: { currency: string }) {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not update zone.", "error");
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -125,6 +141,22 @@ export function DeliveryManager({ currency }: { currency: string }) {
         <p className="mt-2 text-sm text-ash-500">Charges, minimums and timings are only applied when configured here.</p>
       </div>
 
+      {loading ? (
+        <LoadingRegion label="Loading delivery zones">
+          <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+            <div className="card-surface space-y-3 p-6">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-24 w-full rounded-xl" />
+              ))}
+            </div>
+            <Skeleton className="h-[560px] w-full rounded-card" />
+          </div>
+          <Skeleton className="mt-6 h-32 w-full rounded-card" />
+        </LoadingRegion>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void load()} />
+      ) : (
+        <>
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Card className="p-6">
           <h2 className="font-display text-xl">Configured zones</h2>
@@ -138,7 +170,16 @@ export function DeliveryManager({ currency }: { currency: string }) {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-medium">{zone.name}</h3>
-                        <button type="button" onClick={() => toggle(zone)}><Badge tone={zone.isActive ? "success" : "neutral"}>{zone.isActive ? "Active" : "Disabled"}</Badge></button>
+                        <button
+                          type="button"
+                          onClick={() => toggle(zone)}
+                          disabled={togglingId === zone.id}
+                          aria-busy={togglingId === zone.id || undefined}
+                          className="inline-flex items-center gap-1.5 disabled:opacity-60"
+                        >
+                          <Badge tone={zone.isActive ? "success" : "neutral"}>{zone.isActive ? "Active" : "Disabled"}</Badge>
+                          {togglingId === zone.id && <Spinner className="text-ash-400" />}
+                        </button>
                       </div>
                       <p className="mt-1 text-xs text-ash-500">{zone.description}</p>
                     </div>
@@ -188,8 +229,8 @@ export function DeliveryManager({ currency }: { currency: string }) {
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-ash-800" checked={form.isActive} onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))} /> Zone active</label>
             <div className="flex gap-2">
-              <Button type="submit">{editing ? "Save zone" : "Create zone"}</Button>
-              {editing && <Button type="button" variant="ghost" onClick={() => { setEditing(null); setForm({ ...blank }); }}>Cancel</Button>}
+              <Button type="submit" loading={saving}>{editing ? "Save zone" : "Create zone"}</Button>
+              {editing && <Button type="button" variant="ghost" disabled={saving} onClick={() => { setEditing(null); setForm({ ...blank }); }}>Cancel</Button>}
             </div>
           </form>
         </Card>
@@ -203,6 +244,8 @@ export function DeliveryManager({ currency }: { currency: string }) {
           server-calculated total. No distances or charges are assumed.
         </p>
       </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -20,9 +20,11 @@ export function PhasesManager({ initial }: { initial: Phase[] }) {
   const { notify } = useToast();
   const [phases, setPhases] = useState(initial);
   const [draft, setDraft] = useState<Record<number, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   async function save(phase: Phase) {
     const status = draft[phase.phaseNumber] ?? phase.status;
+    setSavingId(phase.id);
     try {
       const data = await apiRequest<{ phase: Phase }>("/api/admin/phases", {
         method: "PATCH",
@@ -36,6 +38,8 @@ export function PhasesManager({ initial }: { initial: Phase[] }) {
       notify("Phase updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not update phase.", "error");
+    } finally {
+      setSavingId(null);
     }
   }
 
@@ -65,7 +69,7 @@ export function PhasesManager({ initial }: { initial: Phase[] }) {
                   <Select value={draft[phase.phaseNumber] ?? phase.status} onChange={(e) => setDraft((current) => ({ ...current, [phase.phaseNumber]: e.target.value }))} className="w-40">
                     {["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "COMPLETED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
                   </Select>
-                  <Button size="sm" variant="outline" onClick={() => save(phase)}>Save</Button>
+                  <Button size="sm" variant="outline" loading={savingId === phase.id} onClick={() => save(phase)}>Save</Button>
                 </div>
               </td>
             </tr>

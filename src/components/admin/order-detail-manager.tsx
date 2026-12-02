@@ -10,6 +10,8 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/utils";
 import { ORDER_FLOW, STATUS_LABELS } from "@/lib/order-status";
+import { AdminOrderDetailSkeleton } from "@/components/loading/page-skeletons";
+import { LoadError } from "@/components/loading/load-error";
 
 type Order = {
   id: string;
@@ -51,14 +53,18 @@ export function OrderDetailManager({ id, currency }: { id: string; currency: str
   const { notify } = useToast();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
   const [note, setNote] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   async function load() {
+    setLoading(true);
+    setError(null);
     try {
       const data = await apiRequest<{ order: Order }>(`/api/admin/orders/${id}`);
       setOrder(data.order);
@@ -66,6 +72,8 @@ export function OrderDetailManager({ id, currency }: { id: string; currency: str
       setPaymentStatus("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load order.");
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => { void load(); }, [id]);
@@ -95,6 +103,7 @@ export function OrderDetailManager({ id, currency }: { id: string; currency: str
 
   async function cancel() {
     if (!order) return;
+    setCancelling(true);
     try {
       await apiRequest(`/api/admin/orders/${order.id}`, {
         method: "PATCH",
@@ -105,11 +114,15 @@ export function OrderDetailManager({ id, currency }: { id: string; currency: str
       await load();
     } catch (caught) {
       notify(caught instanceof Error ? caught.message : "Could not cancel order.", "error");
+    } finally {
+      setCancelling(false);
     }
   }
 
+  if (loading && !order) return <AdminOrderDetailSkeleton />;
+  if (error && !order) return <LoadError message={error} onRetry={() => void load()} />;
   if (error) return <ErrorState message={error} />;
-  if (!order) return <p className="text-sm text-ash-500">Loading order…</p>;
+  if (!order) return null;
 
   const address = order.deliveryAddressSnapshot ?? {};
   const allowedStatuses = flowStatuses.filter((candidate) => {
@@ -228,8 +241,8 @@ export function OrderDetailManager({ id, currency }: { id: string; currency: str
           <Input id="cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} required />
         </Field>
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setCancelOpen(false)}>Keep order</Button>
-          <Button variant="danger" onClick={cancel} disabled={!reason.trim()}>Cancel order</Button>
+          <Button variant="ghost" onClick={() => setCancelOpen(false)} disabled={cancelling}>Keep order</Button>
+          <Button variant="danger" onClick={cancel} loading={cancelling} disabled={!reason.trim()}>Cancel order</Button>
         </div>
       </Modal>
     </div>

@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock3, Leaf, AlertTriangle } from "lucide-react";
@@ -7,6 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
 import { AddToCartForm } from "@/components/products/add-to-cart-form";
 import { Badge } from "@/components/ui/display";
+import { LoadingImage } from "@/components/loading/loading-image";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +61,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="space-y-4">
           <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-ash-100">
             {product.image ? (
-              <Image src={product.image} alt={product.name} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+              <LoadingImage src={product.image} alt={product.name} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
             ) : (
               <span className="flex h-full items-center justify-center text-sm text-ash-400">Image coming soon</span>
             )}
@@ -70,7 +70,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="grid grid-cols-4 gap-3">
               {product.images.slice(1).map((image) => (
                 <div key={image.id} className="relative aspect-square overflow-hidden rounded-xl bg-ash-100">
-                  <Image src={image.imageUrl} alt={image.altText ?? product.name} fill sizes="120px" className="object-cover" />
+                  <LoadingImage src={image.imageUrl} alt={image.altText ?? product.name} fill sizes="120px" className="object-cover" />
                 </div>
               ))}
             </div>

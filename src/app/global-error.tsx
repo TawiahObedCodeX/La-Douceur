@@ -29,7 +29,7 @@ export default function GlobalError({
     <html lang="en">
       <body className="bg-ash-50 text-ash-800 antialiased">
         <div
-          className="relative flex min-h-[100svh] flex-col overflow-x-clip bg-ash-50 text-ash-800"
+          className="relative flex min-h-svh flex-col overflow-x-clip bg-ash-50 text-ash-800"
           data-error-page="global-generic"
         >
           <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
@@ -43,7 +43,7 @@ export default function GlobalError({
               className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14"
             >
               <div className="flex items-center justify-center lg:col-span-5">
-                <div className="w-full max-w-[230px] min-[375px]:max-w-[260px] sm:max-w-[310px] lg:max-w-[370px]">
+                <div className="w-full max-w-57.5 min-[375px]:max-w-65 sm:max-w-77.5 lg:max-w-92.5">
                   <ErrorIllustration type={preset.illustrationType} code={preset.errorCode} />
                 </div>
               </div>
@@ -59,13 +59,13 @@ export default function GlobalError({
                   <button
                     type="button"
                     onClick={() => reset()}
-                    className="ld-btn inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-full bg-ash-800 px-6 py-3 text-[14px] font-medium text-white hover:bg-ash-900 sm:w-auto"
+                    className="ld-btn inline-flex min-h-11.5 w-full cursor-pointer items-center justify-center rounded-full bg-ash-800 px-6 py-3 text-[14px] font-medium text-white hover:bg-ash-900 sm:w-auto"
                   >
                     Try Again
                   </button>
                   <a
                     href="/"
-                    className="ld-btn inline-flex min-h-[46px] w-full items-center justify-center rounded-full border border-ash-200 bg-white px-6 py-3 text-[14px] font-medium text-ash-800 hover:border-ash-500 hover:bg-ash-50 sm:w-auto"
+                    className="ld-btn inline-flex min-h-11.5 w-full items-center justify-center rounded-full border border-ash-200 bg-white px-6 py-3 text-[14px] font-medium text-ash-800 hover:border-ash-500 hover:bg-ash-50 sm:w-auto"
                   >
                     Back to Home
                   </a>

@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Category, Product } from "@/lib/types";
 import { ArrowUpRight, Clock3 } from "lucide-react";
 import { Badge } from "@/components/ui/display";
 import { formatMoney } from "@/lib/utils";
 import { QuickAddButton } from "@/components/products/quick-add-button";
+import { LoadingImage } from "@/components/loading/loading-image";
 
 export type ProductCardData = Pick<
   Product,
@@ -27,7 +27,7 @@ export function ProductCard({
     <article className="card-surface group flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
       <Link href={`/products/${product.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-ash-100">
         {product.image ? (
-          <Image
+          <LoadingImage
             src={product.image}
             alt={product.name}
             fill

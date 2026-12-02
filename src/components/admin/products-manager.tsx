@@ -10,6 +10,9 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney, slugify } from "@/lib/utils";
 import { safeImageSrc } from "@/lib/images";
+import { LoadingRegion } from "@/components/loading/primitives";
+import { ProductGridSkeleton } from "@/components/loading/page-skeletons";
+import { LoadError } from "@/components/loading/load-error";
 
 type Variant = { id: string; name: string; additionalPrice: number; isAvailable: boolean };
 type Product = {
@@ -58,6 +61,11 @@ export function ProductsManager({ currency }: { currency: string }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [removingVariant, setRemovingVariant] = useState(false);
+  const [addingVariant, setAddingVariant] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ ...blank });
@@ -67,6 +75,8 @@ export function ProductsManager({ currency }: { currency: string }) {
   const [search, setSearch] = useState("");
 
   async function load() {
+    setLoading(true);
+    setError(null);
     try {
       const [productData, categoryData, groupData] = await Promise.all([
         apiRequest<{ products: Product[] }>(`/api/admin/products?search=${encodeURIComponent(search)}&pageSize=100`),
@@ -77,7 +87,7 @@ export function ProductsManager({ currency }: { currency: string }) {
       setCategories(categoryData.categories);
       setGroups(groupData.groups);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not load products.", "error");
+      setError(error instanceof Error ? error.message : "Could not load products.");
     } finally {
       setLoading(false);
     }
@@ -128,6 +138,7 @@ export function ProductsManager({ currency }: { currency: string }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    setSaving(true);
     const payload = {
       categoryId: form.categoryId,
       name: form.name,
@@ -157,13 +168,17 @@ export function ProductsManager({ currency }: { currency: string }) {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not save product.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function addVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing) return;
-    const data = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const data = new FormData(formElement);
+    setAddingVariant(true);
     try {
       await apiRequest(`/api/admin/products/${editing.id}/variants`, {
         method: "POST",
@@ -175,14 +190,17 @@ export function ProductsManager({ currency }: { currency: string }) {
         }),
       });
       notify("Option added.");
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not add option.", "error");
+    } finally {
+      setAddingVariant(false);
     }
   }
 
   async function removeVariant(id: string) {
+    setRemovingVariant(true);
     try {
       await apiRequest(`/api/admin/variants/${id}`, { method: "DELETE" });
       setConfirmVariantId(null);
@@ -190,10 +208,13 @@ export function ProductsManager({ currency }: { currency: string }) {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not remove option.", "error");
+    } finally {
+      setRemovingVariant(false);
     }
   }
 
   async function archive(id: string) {
+    setDeleting(true);
     try {
       await apiRequest(`/api/admin/products/${id}`, { method: "DELETE" });
       notify("Product deleted.");
@@ -201,6 +222,8 @@ export function ProductsManager({ currency }: { currency: string }) {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not archive product.", "error");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -220,7 +243,11 @@ export function ProductsManager({ currency }: { currency: string }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ash-500">Loading…</p>
+        <LoadingRegion label="Loading products">
+          <ProductGridSkeleton count={8} layout="admin" />
+        </LoadingRegion>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void load()} />
       ) : products.length === 0 ? (
         <EmptyState title="No products" description="Create a product to start building your menu." />
       ) : (
@@ -394,8 +421,8 @@ export function ProductsManager({ currency }: { currency: string }) {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-ash-800" checked={form.isFeatured} onChange={(e) => setForm((f) => ({ ...f, isFeatured: e.target.checked }))} /> Featured</label>
           </div>
           <div className="flex justify-end gap-2 border-t border-ash-100 pt-4">
-            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={uploadingImage}>{editing ? "Save changes" : "Create product"}</Button>
+            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" loading={saving} disabled={uploadingImage}>{editing ? "Save changes" : "Create product"}</Button>
           </div>
         </form>
 
@@ -413,7 +440,7 @@ export function ProductsManager({ currency }: { currency: string }) {
             <form onSubmit={addVariant} className="mt-4 flex flex-wrap gap-2">
               <Input name="name" placeholder="Option name (e.g. Large)" required className="w-56" />
               <Input name="price" type="number" min={0} step="0.01" placeholder={`Extra ${currency}`} className="w-36" />
-              <Button type="submit" variant="outline" size="sm"><Plus className="h-4 w-4" /> Add option</Button>
+              <Button type="submit" variant="outline" size="sm" loading={addingVariant}><Plus className="h-4 w-4" /> Add option</Button>
             </form>
           </div>
         )}
@@ -422,16 +449,16 @@ export function ProductsManager({ currency }: { currency: string }) {
       <Modal open={Boolean(confirmVariantId)} onClose={() => setConfirmVariantId(null)} title="Remove option">
         <p className="text-sm text-ash-600">Removing an option makes it unavailable for future orders. Historical order records are unchanged.</p>
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirmVariantId(null)}>Cancel</Button>
-          <Button variant="danger" onClick={() => confirmVariantId && void removeVariant(confirmVariantId)}>Remove</Button>
+          <Button variant="ghost" onClick={() => setConfirmVariantId(null)} disabled={removingVariant}>Cancel</Button>
+          <Button variant="danger" loading={removingVariant} onClick={() => confirmVariantId && void removeVariant(confirmVariantId)}>Remove</Button>
         </div>
       </Modal>
 
       <Modal open={Boolean(confirmId)} onClose={() => setConfirmId(null)} title="Delete product">
         <p className="text-sm text-ash-600">Deleting hides the product from the storefront and menu while preserving historical order records.</p>
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancel</Button>
-          <Button variant="danger" onClick={() => confirmId && archive(confirmId)}>Delete</Button>
+          <Button variant="ghost" onClick={() => setConfirmId(null)} disabled={deleting}>Cancel</Button>
+          <Button variant="danger" loading={deleting} onClick={() => confirmId && archive(confirmId)}>Delete</Button>
         </div>
       </Modal>
     </div>

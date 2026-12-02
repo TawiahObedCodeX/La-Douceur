@@ -106,6 +106,17 @@ _Living document. Updated at the end of each phase and whenever material functio
 - The admin sidebar is pinned to the far left at every breakpoint with wider, larger navigation items on desktop; custom `3xl`/`4xl` breakpoints further scale the header, sidebar and content for large monitors and TVs. Store Settings shows the logo image alone at a larger size instead of an input-like box.
 - New products can upload JPG, PNG, WebP or GIF images up to 5 MB. Uploads are admin-only, checked against file signatures, saved under `storage/products`, served through `/api/uploads/[name]` and recorded in the audit log.
 
+### Professional Loading Experience System (Completed 2026-12-02)
+
+- Added typed, reusable loading primitives under `src/components/loading/`: `Skeleton`, `SkeletonText`, `SkeletonButton`, `Spinner`, `InlineLoading`, `LoadingRegion`, `LoadingImage`, navigation progress, retryable `LoadError` and page skeleton composites.
+- Added route-level `loading.tsx` coverage for the homepage, menu, product detail, cart, checkout, account, order detail, tracking, confirmation, authentication, dashboard, products, add-ons, categories, orders, customers, delivery, settings and project phases.
+- Streamed homepage product sections and menu results with Suspense fallbacks, and added brand-matched image placeholders for storefront cards, galleries, category tiles, cart thumbnails and the about page.
+- Added a minimal top navigation progress bar (click, popstate and programmatic navigation), a reduced-motion-safe page entry transition, per-control busy states, and content-refresh indicators.
+- Every client data loader now separates loading, empty and failure states; failures show a retry action instead of leaving a skeleton visible. `apiRequest` now supports request timeouts, cancellation signals and consistent timeout/cancellation messages.
+- Added `aria-busy`, polite live status announcements and `prefers-reduced-motion` handling for skeletons, progress, spinners, image fades and page transitions.
+- Files changed: `src/app/globals.css`, `src/app/layout.tsx`, `src/app/(store)/**/loading.tsx`, `src/app/(store)/template.tsx`, `src/app/(store)/page.tsx`, `src/app/(store)/menu/page.tsx`, `src/app/(store)/checkout/page.tsx`, `src/app/(store)/about/page.tsx`, `src/app/(store)/products/[slug]/page.tsx`, `src/app/admin/**/loading.tsx`, `src/app/admin/template.tsx`, `src/components/loading/**`, `src/components/admin/**-manager.tsx`, `src/components/products/*.tsx`, `src/components/cart/cart-view.tsx`, `src/components/checkout/checkout-form.tsx`, `src/components/auth/auth-forms.tsx`, `src/components/account/account-actions.tsx`, `src/components/ui/button.tsx`, `src/lib/client-api.ts`; removed the superseded `src/components/ui/skeletons.tsx`.
+- Tests executed: `npx tsc --noEmit` (clean), `npx vitest run` (46/46 passing), `npx next build` (22 routes generated), and headless-browser checks for storefront/admin routes at 320–1920 px, slow network, failed requests with retry, client navigation progress, and reduced motion.
+
 ## Tests executed
 
 | Test | Result |

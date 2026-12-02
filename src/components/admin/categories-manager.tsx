@@ -9,6 +9,9 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { slugify } from "@/lib/utils";
+import { LoadingRegion } from "@/components/loading/primitives";
+import { TableSkeleton } from "@/components/loading/page-skeletons";
+import { LoadError } from "@/components/loading/load-error";
 
 type Category = {
   id: string;
@@ -27,17 +30,22 @@ export function CategoriesManager() {
   const { notify } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState({ ...empty });
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   async function load() {
+    setLoading(true);
+    setError(null);
     try {
       const data = await apiRequest<{ categories: Category[] }>("/api/admin/categories");
       setCategories(data.categories);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not load categories.", "error");
+      setError(error instanceof Error ? error.message : "Could not load categories.");
     } finally {
       setLoading(false);
     }
@@ -57,6 +65,7 @@ export function CategoriesManager() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    setSaving(true);
     try {
       const payload = { ...form, sortOrder: Number(form.sortOrder) };
       if (editing) {
@@ -70,10 +79,13 @@ export function CategoriesManager() {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not save category.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function remove(id: string) {
+    setDeleting(true);
     try {
       await apiRequest(`/api/admin/categories/${id}`, { method: "DELETE" });
       notify("Category deleted.");
@@ -81,6 +93,8 @@ export function CategoriesManager() {
       await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not delete category.", "error");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -95,7 +109,11 @@ export function CategoriesManager() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ash-500">Loading…</p>
+        <LoadingRegion label="Loading categories">
+          <TableSkeleton rows={8} columns={5} />
+        </LoadingRegion>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void load()} />
       ) : categories.length === 0 ? (
         <EmptyState title="No categories" description="Create your first category." />
       ) : (
@@ -143,8 +161,8 @@ export function CategoriesManager() {
             </label>
           </div>
           <div className="flex justify-end gap-2 pt-3">
-            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button type="submit">{editing ? "Save changes" : "Create category"}</Button>
+            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" loading={saving}>{editing ? "Save changes" : "Create category"}</Button>
           </div>
         </form>
       </Modal>
@@ -152,8 +170,8 @@ export function CategoriesManager() {
       <Modal open={Boolean(confirmId)} onClose={() => setConfirmId(null)} title="Delete category">
         <p className="text-sm text-ash-600">This action cannot be undone. Categories containing products cannot be deleted.</p>
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancel</Button>
-          <Button variant="danger" onClick={() => confirmId && remove(confirmId)}>Delete</Button>
+          <Button variant="ghost" onClick={() => setConfirmId(null)} disabled={deleting}>Cancel</Button>
+          <Button variant="danger" loading={deleting} onClick={() => confirmId && remove(confirmId)}>Delete</Button>
         </div>
       </Modal>
     </div>

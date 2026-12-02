@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/ui/display";
 import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/client-api";
 import { formatMoney } from "@/lib/utils";
+import { LoadingImage } from "@/components/loading/loading-image";
+import { Spinner } from "@/components/loading/primitives";
 import type { PricingResult } from "@/lib/pricing";
 
 export function CartView({ pricing, currency }: { pricing: PricingResult; currency: string }) {
@@ -20,14 +22,11 @@ export function CartView({ pricing, currency }: { pricing: PricingResult; curren
   async function mutate(itemId: string, body: { quantity?: number }, remove = false) {
     setBusyId(itemId);
     try {
-      const response = await fetch(`/api/cart/items/${itemId}`, {
+      const data = await apiRequest<{ pricing: PricingResult }>(`/api/cart/items/${itemId}`, {
         method: remove ? "DELETE" : "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: remove ? undefined : JSON.stringify(body),
       });
-      const payload = await response.json();
-      if (!response.ok || !payload.ok) throw new Error(payload.error?.message ?? "Cart update failed.");
-      setItems(payload.data.pricing.items);
+      setItems(data.pricing.items);
       notify(remove ? "Item removed from cart." : "Cart updated.");
       router.refresh();
     } catch (error) {
@@ -53,9 +52,13 @@ export function CartView({ pricing, currency }: { pricing: PricingResult; curren
     <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
       <div className="space-y-4">
         {items.map((item) => (
-          <div key={item.id} className="card-surface flex gap-4 p-4 sm:p-5">
+          <div
+            key={item.id}
+            className="card-surface flex gap-4 p-4 sm:p-5"
+            aria-busy={busyId === item.id || undefined}
+          >
             <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-ash-100 sm:h-28 sm:w-28">
-              {item.image && <Image src={item.image} alt={item.productName} fill sizes="112px" className="object-cover" />}
+              {item.image && <LoadingImage src={item.image} alt={item.productName} fill sizes="112px" className="object-cover" />}
             </div>
             <div className="flex flex-1 flex-wrap items-start justify-between gap-3">
               <div>
@@ -82,6 +85,7 @@ export function CartView({ pricing, currency }: { pricing: PricingResult; curren
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span className="w-7 text-center text-sm">{item.quantity}</span>
+                    {busyId === item.id && <Spinner className="mx-1 text-ash-400" />}
                     <button
                       type="button"
                       className="flex h-8 w-8 items-center justify-center rounded-full text-ash-600 hover:bg-ash-100 disabled:opacity-40"

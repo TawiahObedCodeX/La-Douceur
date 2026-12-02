@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { safeImageSrc } from "@/lib/images";
+import { AdminFormPageSkeleton } from "@/components/loading/page-skeletons";
+import { LoadError } from "@/components/loading/load-error";
 
 type Settings = {
   businessName: string;
@@ -41,12 +43,25 @@ export function SettingsManager({ paymentEnabledByEnvironment }: { paymentEnable
   const { notify } = useToast();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiRequest<{ settings: Settings }>("/api/admin/settings");
+      setSettings(data.settings);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not load settings.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    apiRequest<{ settings: Settings }>("/api/admin/settings")
-      .then((data) => setSettings(data.settings))
-      .catch((error) => notify(error instanceof Error ? error.message : "Could not load settings.", "error"));
-  }, [notify]);
+    void load();
+  }, []);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setSettings((current) => (current ? { ...current, [key]: value } : current));
@@ -107,7 +122,13 @@ export function SettingsManager({ paymentEnabledByEnvironment }: { paymentEnable
     }
   }
 
-  if (!settings) return <p className="text-sm text-ash-500">Loading settings…</p>;
+  if (loading && !settings) {
+    return <AdminFormPageSkeleton label="Loading store settings" sections={4} />;
+  }
+  if (error && !settings) {
+    return <LoadError message={error} onRetry={() => void load()} />;
+  }
+  if (!settings) return null;
 
   const logoSrc = safeImageSrc(settings.logo);
 

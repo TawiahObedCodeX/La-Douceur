@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { CheckoutSkeleton } from "@/components/ui/skeletons";
+import { EmptyState } from "@/components/ui/display";
+import { buttonClasses } from "@/components/ui/button";
 import { getCartView } from "@/lib/cart";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
@@ -18,7 +20,21 @@ export default async function CheckoutPage() {
       .all(),
   ]);
 
-  if (!pricing || pricing.items.length === 0) return <CheckoutSkeleton />;
+  if (!pricing || pricing.items.length === 0) {
+    return (
+      <div className="page-container section-spacing">
+        <div className="mb-10">
+          <p className="eyebrow">Almost there</p>
+          <h1 className="mt-3 font-display text-4xl sm:text-5xl">Checkout</h1>
+        </div>
+        <EmptyState
+          title="Your cart is empty"
+          description="Add something delicious to your cart before checking out."
+          action={<Link href="/menu" className={buttonClasses("primary")}>Browse the menu</Link>}
+        />
+      </div>
+    );
+  }
 
   const user = session?.sub
     ? await db.orm.public.User.whereUnique({ id: session.sub })

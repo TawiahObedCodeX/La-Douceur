@@ -9,6 +9,9 @@ import { Input, Select } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/utils";
 import { STATUS_LABELS } from "@/lib/order-status";
+import { InlineLoading, LoadingRegion } from "@/components/loading/primitives";
+import { TableSkeleton } from "@/components/loading/page-skeletons";
+import { LoadError } from "@/components/loading/load-error";
 
 type Order = {
   id: string;
@@ -26,6 +29,7 @@ export function OrdersManager({ currency }: { currency: string }) {
   const { notify } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [from, setFrom] = useState("");
@@ -33,6 +37,7 @@ export function OrdersManager({ currency }: { currency: string }) {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams({ pageSize: "100" });
       if (search) params.set("search", search);
@@ -42,7 +47,7 @@ export function OrdersManager({ currency }: { currency: string }) {
       const data = await apiRequest<{ orders: Order[] }>(`/api/admin/orders?${params.toString()}`);
       setOrders(data.orders);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not load orders.", "error");
+      setError(error instanceof Error ? error.message : "Could not load orders.");
     } finally {
       setLoading(false);
     }
@@ -68,13 +73,19 @@ export function OrdersManager({ currency }: { currency: string }) {
         <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setStatus(""); setFrom(""); setTo(""); }}>Clear</Button>
       </div>
 
-      {loading ? (
-        <p className="text-sm text-ash-500">Loading…</p>
+      {loading && orders.length === 0 ? (
+        <LoadingRegion label="Loading orders">
+          <TableSkeleton rows={8} columns={7} />
+        </LoadingRegion>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void load()} />
       ) : orders.length === 0 ? (
         <EmptyState title="No orders found" description="Try adjusting your filters." />
       ) : (
-        <div className="card-surface overflow-hidden">
-          <DataTable headers={["Order", "Customer", "Status", "Payment", "Total", "Placed", ""]}>
+        <>
+          {loading && <InlineLoading label="Updating orders…" className="mb-3" />}
+          <div className="card-surface overflow-hidden">
+            <DataTable headers={["Order", "Customer", "Status", "Payment", "Total", "Placed", ""]}>
             {orders.map((order) => (
               <tr key={order.id}>
                 <td className="px-4 py-3 font-medium"><Link href={`/admin/orders/${order.id}`} className="hover:underline">{order.orderNumber}</Link></td>
@@ -89,8 +100,9 @@ export function OrdersManager({ currency }: { currency: string }) {
                 <td className="px-4 py-3"><Link href={`/admin/orders/${order.id}`} className="text-xs font-medium text-ash-700 underline">Open</Link></td>
               </tr>
             ))}
-          </DataTable>
-        </div>
+            </DataTable>
+          </div>
+        </>
       )}
     </div>
   );

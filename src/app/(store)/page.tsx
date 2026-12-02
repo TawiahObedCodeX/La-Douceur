@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChefHat, Clock3, MapPin, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
@@ -6,26 +6,59 @@ import { getSettings } from "@/lib/settings";
 import { buttonClasses } from "@/components/ui/button";
 import { ProductCard } from "@/components/products/product-card";
 import { getSession } from "@/lib/auth";
+import { LoadingImage } from "@/components/loading/loading-image";
+import { LoadingRegion } from "@/components/loading/primitives";
+import { ProductGridSkeleton } from "@/components/loading/page-skeletons";
 
 export const dynamic = "force-dynamic";
 
+async function FeaturedProducts({ currency, signedIn }: { currency: string; signedIn: boolean }) {
+  const featured = await db.orm.public.Product.where({ isAvailable: true, isFeatured: true, archivedAt: null })
+    .include("category")
+    .include("variants")
+    .orderBy((product) => product.createdAt.asc())
+    .limit(3)
+    .all();
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {featured.map((product) => (
+        <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+      ))}
+    </div>
+  );
+}
+
+async function PopularProducts({ currency, signedIn }: { currency: string; signedIn: boolean }) {
+  const popular = await db.orm.public.Product.where({ isAvailable: true, archivedAt: null })
+    .include("category")
+    .include("variants")
+    .orderBy((product) => product.popularityScore.desc())
+    .limit(3)
+    .all();
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {popular.map((product) => (
+        <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+      ))}
+    </div>
+  );
+}
+
+function ProductGridFallback() {
+  return (
+    <LoadingRegion label="Loading products">
+      <ProductGridSkeleton count={3} layout="home" />
+    </LoadingRegion>
+  );
+}
+
 export default async function HomePage() {
-  const [settings, categories, featured, popular, activeZoneCount, session] = await Promise.all([
+  const [settings, categories, activeZoneCount, session] = await Promise.all([
     getSettings(),
     db.orm.public.Category.where({ isActive: true })
       .orderBy((category) => category.sortOrder.asc())
-      .all(),
-    db.orm.public.Product.where({ isAvailable: true, isFeatured: true, archivedAt: null })
-      .include("category")
-      .include("variants")
-      .orderBy((product) => product.createdAt.asc())
-      .limit(3)
-      .all(),
-    db.orm.public.Product.where({ isAvailable: true, archivedAt: null })
-      .include("category")
-      .include("variants")
-      .orderBy((product) => product.popularityScore.desc())
-      .limit(3)
       .all(),
     db.orm.public.DeliveryZone.where({ isActive: true })
       .aggregate((agg) => ({ total: agg.count() }))
@@ -40,7 +73,15 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative overflow-hidden bg-ash-800">
         <div className="absolute inset-0">
-          <Image src="/images/hero.jpg" alt="A spread of fresh smoothies, lemonades and prepared food" fill priority className="object-cover opacity-55" sizes="100vw" />
+          <LoadingImage
+            src="/images/hero.jpg"
+            alt="A spread of fresh smoothies, lemonades and prepared food"
+            fill
+            priority
+            placeholderClassName="bg-ash-900/40"
+            className="object-cover opacity-55"
+            sizes="100vw"
+          />
           <div className="absolute inset-0 bg-linear-to-r from-ash-900/85 via-ash-900/60 to-ash-900/20" />
         </div>
         <div className="page-container relative flex min-h-[560px] flex-col justify-center py-24 text-white sm:min-h-[640px]">
@@ -81,7 +122,7 @@ export default async function HomePage() {
             <Link key={category.id} href={`/menu?category=${category.slug}`} className="group card-surface overflow-hidden transition-all hover:-translate-y-1 hover:shadow-lift">
               <div className="relative aspect-[4/5] overflow-hidden bg-ash-100">
                 {category.image && (
-                  <Image src={category.image} alt={category.name} fill sizes="(max-width: 640px) 100vw, 20vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <LoadingImage src={category.image} alt={category.name} fill sizes="(max-width: 640px) 100vw, 20vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                 )}
               </div>
               <div className="p-4">
@@ -105,11 +146,9 @@ export default async function HomePage() {
               Browse everything <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((product) => (
-              <ProductCard key={product.id} product={product} currency={settings.currency} signedIn={Boolean(session)} />
-            ))}
-          </div>
+          <Suspense fallback={<ProductGridFallback />}>
+            <FeaturedProducts currency={settings.currency} signedIn={Boolean(session)} />
+          </Suspense>
         </div>
       </section>
 
@@ -119,11 +158,9 @@ export default async function HomePage() {
           <p className="eyebrow">Most popular</p>
           <h2 className="mt-3 font-display text-3xl sm:text-4xl">Best sellers</h2>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {popular.map((product) => (
-            <ProductCard key={product.id} product={product} currency={settings.currency} signedIn={Boolean(session)} />
-          ))}
-        </div>
+        <Suspense fallback={<ProductGridFallback />}>
+          <PopularProducts currency={settings.currency} signedIn={Boolean(session)} />
+        </Suspense>
       </section>
 
       {/* Why choose us */}
@@ -152,7 +189,7 @@ export default async function HomePage() {
       <section className="page-container section-spacing">
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div className="relative min-h-[360px] overflow-hidden rounded-card">
-            <Image src="/images/category-smoothies.jpg" alt="Freshly prepared drinks" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+            <LoadingImage src="/images/category-smoothies.jpg" alt="Freshly prepared drinks" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
           </div>
           <div>
             <p className="eyebrow">About us</p>

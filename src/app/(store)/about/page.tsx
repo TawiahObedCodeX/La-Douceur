@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 import { buttonClasses } from "@/components/ui/button";
+import { LoadingImage } from "@/components/loading/loading-image";
 
 export const metadata = { title: "About Us" };
 
@@ -21,7 +21,7 @@ export default async function AboutPage() {
 
       <div className="mt-14 grid items-center gap-10 lg:grid-cols-2">
         <div className="relative min-h-[380px] overflow-hidden rounded-card">
-          <Image src="/images/hero.jpg" alt="Fresh food and drinks prepared by La Douceur" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+          <LoadingImage src="/images/hero.jpg" alt="Fresh food and drinks prepared by La Douceur" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
         </div>
         <div className="space-y-6">
           <div>

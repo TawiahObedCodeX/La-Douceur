@@ -8,6 +8,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/display";
 import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/client-api";
 import { formatMoney, cn } from "@/lib/utils";
 import { distanceKm } from "@/lib/geo";
 import type { PricingResult } from "@/lib/pricing";
@@ -109,15 +110,11 @@ export function CheckoutForm({
         setCoords(point);
         setLocationStatus(`Location captured: ${point.latitude}, ${point.longitude}. Confirm or correct your address below.`);
         try {
-          const response = await fetch("/api/location/geocode", {
+          const data = await apiRequest<{ formattedAddress: string }>("/api/location/geocode", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(point),
           });
-          const payload = await response.json();
-          if (response.ok && payload.ok) {
-            setLocationStatus(`Location captured: ${payload.data.formattedAddress}. Confirm or correct it below.`);
-          }
+          setLocationStatus(`Location captured: ${data.formattedAddress}. Confirm or correct it below.`);
         } catch {
           // Manual address entry remains available.
         } finally {
@@ -163,16 +160,13 @@ export function CheckoutForm({
     };
 
     try {
-      const response = await fetch("/api/checkout", {
+      const result = await apiRequest<{ trackingToken: string; orderReference: string }>("/api/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error?.message ?? "Could not place your order.");
       const search = new URLSearchParams({
-        token: result.data.trackingToken,
-        reference: result.data.orderReference,
+        token: result.trackingToken,
+        reference: result.orderReference,
       });
       router.push(`/orders/confirmation?${search.toString()}`);
       router.refresh();

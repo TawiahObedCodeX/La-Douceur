@@ -12,6 +12,7 @@ const links = [
   { href: "/", label: "Home" },
   { href: "/menu", label: "Menu" },
   { href: "/about", label: "About Us" },
+  { href: "/orders/track", label: "Track Order" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -54,13 +55,13 @@ export function SiteHeader({
           )}
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-5 md:flex lg:gap-7 xl:gap-8" aria-label="Main navigation">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
-                "text-sm font-medium transition-colors hover:text-ash-900",
+                "whitespace-nowrap text-sm font-medium transition-colors hover:text-ash-900",
                 pathname === link.href ? "text-ash-900" : "text-ash-500",
               )}
             >

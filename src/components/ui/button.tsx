@@ -39,11 +39,10 @@ export function Button({ variant, size, loading, className, children, disabled, 
       className={buttonClasses(variant, size, className)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-loading={loading || undefined}
       {...props}
     >
-      {loading && (
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-      )}
+      {loading && <span aria-hidden="true" className="loading-spinner h-3.5 w-3.5" />}
       {children}
     </button>
   );

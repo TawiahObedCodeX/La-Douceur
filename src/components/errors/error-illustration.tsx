@@ -9,7 +9,7 @@ interface ErrorIllustrationProps {
 export function ErrorIllustration({ type, code }: ErrorIllustrationProps) {
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[300px] items-center justify-center select-none sm:max-w-[340px] lg:max-w-[380px]"
+      className="relative mx-auto flex w-full max-w-75 items-center justify-center select-none sm:max-w-85 lg:max-w-95"
       aria-hidden="true"
     >
       <div className="relative flex aspect-square w-full items-center justify-center">

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/client-api";
 import { withNext } from "@/lib/redirects";
 
 export function QuickAddButton({
@@ -38,13 +39,10 @@ export function QuickAddButton({
   async function add() {
     setLoading(true);
     try {
-      const response = await fetch("/api/cart/items", {
+      await apiRequest("/api/cart/items", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, quantity: 1, addOnIds: [] }),
       });
-      const payload = await response.json();
-      if (!response.ok || !payload.ok) throw new Error(payload.error?.message ?? "Could not add item.");
       notify("Added to your cart.");
       router.refresh();
     } catch (error) {

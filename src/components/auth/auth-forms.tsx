@@ -6,21 +6,17 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/client-api";
 import { withNext } from "@/lib/redirects";
 
 type Role = "CUSTOMER" | "ADMIN";
 
 async function submitAuth(endpoint: string, body: unknown) {
-  const response = await fetch(endpoint, {
+  const data = await apiRequest<{ user: { id: string; role: Role; firstName: string } }>(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const payload = await response.json();
-  if (!response.ok || !payload.ok) {
-    throw new Error(payload.error?.message ?? "Request failed.");
-  }
-  return payload.data.user as { id: string; role: Role; firstName: string };
+  return data.user;
 }
 
 export function LoginForm({ next }: { next?: string } = {}) {

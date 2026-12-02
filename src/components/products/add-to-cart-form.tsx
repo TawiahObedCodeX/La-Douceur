@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/client-api";
 import { formatMoney } from "@/lib/utils";
 
 export type VariantOption = { id: string; name: string; additionalPrice: number; isAvailable: boolean };
@@ -39,13 +40,10 @@ export function AddToCartForm({
   async function submit() {
     setLoading(true);
     try {
-      const response = await fetch("/api/cart/items", {
+      await apiRequest("/api/cart/items", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, variantId, addOnIds: selected, quantity }),
       });
-      const payload = await response.json();
-      if (!response.ok || !payload.ok) throw new Error(payload.error?.message ?? "Could not add item.");
       notify("Added to your cart.");
       router.push("/cart");
       router.refresh();

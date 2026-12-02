@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { or } from "@prisma/orm-postgres/orm-client";
 import { Search } from "lucide-react";
@@ -9,6 +10,8 @@ import { EmptyState } from "@/components/ui/display";
 import { Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { getSession } from "@/lib/auth";
+import { LoadingRegion, Skeleton } from "@/components/loading/primitives";
+import { ProductGridSkeleton } from "@/components/loading/page-skeletons";
 
 export const dynamic = "force-dynamic";
 
@@ -16,25 +19,47 @@ type SearchParams = Promise<{ category?: string; q?: string; sort?: string; page
 
 export const metadata = { title: "Our Menu" };
 
-export default async function MenuPage({ searchParams }: { searchParams: SearchParams }) {
-  const params = await searchParams;
-  const categorySlug = params.category?.trim() || undefined;
-  const query = params.q?.trim() || undefined;
-  const sort = params.sort ?? "popular";
-  const page = Math.max(1, Number(params.page ?? 1) || 1);
-  const pageSize = 12;
+const PAGE_SIZE = 12;
 
-  const [settings, categories, session] = await Promise.all([
-    getSettings(),
-    db.orm.public.Category.where({ isActive: true })
-      .orderBy((category) => category.sortOrder.asc())
-      .all(),
-    getSession(),
-  ]);
-  const selectedCategory = categories.find((category) => category.slug === categorySlug);
+function menuHref({
+  category,
+  q,
+  sort,
+  page,
+}: {
+  category?: string;
+  q?: string;
+  sort: string;
+  page?: number;
+}) {
+  const search = new URLSearchParams();
+  if (category) search.set("category", category);
+  if (q) search.set("q", q);
+  if (sort !== "popular") search.set("sort", sort);
+  if (page && page > 1) search.set("page", String(page));
+  const suffix = search.toString();
+  return suffix ? `/menu?${suffix}` : "/menu";
+}
 
+async function MenuResults({
+  categoryId,
+  categorySlug,
+  query,
+  sort,
+  page,
+  currency,
+  signedIn,
+}: {
+  categoryId?: string;
+  categorySlug?: string;
+  query?: string;
+  sort: string;
+  page: number;
+  currency: string;
+  signedIn: boolean;
+}) {
   let matching = db.orm.public.Product.where({ archivedAt: null });
-  if (selectedCategory) matching = matching.where({ categoryId: selectedCategory.id });
+  if (categoryId) matching = matching.where({ categoryId });
   if (query) {
     const term = `%${query}%`;
     matching = matching.where((product) =>
@@ -59,22 +84,77 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
     ordered
       .include("category")
       .include("variants")
-      .offset((page - 1) * pageSize)
-      .limit(pageSize)
+      .offset((page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
       .all(),
     matching.aggregate((agg) => ({ total: agg.count() })).then((result) => result.total),
   ]);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  function hrefWith(next: Record<string, string | undefined>) {
-    const search = new URLSearchParams();
-    const values = { category: categorySlug, q: query, sort, page: undefined, ...next };
-    Object.entries(values).forEach(([key, value]) => {
-      if (value && !(key === "page" && value === "1")) search.set(key, value);
-    });
-    const suffix = search.toString();
-    return suffix ? `/menu?${suffix}` : "/menu";
+  if (products.length === 0) {
+    return (
+      <EmptyState
+        title="No products found"
+        description="Try a different search term or choose another category."
+        action={<Link href="/menu" className="text-sm font-medium text-ash-700 underline">Clear filters</Link>}
+      />
+    );
   }
+
+  return (
+    <>
+      <p className="mb-5 text-xs text-ash-400">{total} product{total === 1 ? "" : "s"}</p>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+        ))}
+      </div>
+      {totalPages > 1 && (
+        <nav className="mt-10 flex items-center justify-center gap-2" aria-label="Pagination">
+          {Array.from({ length: totalPages }).map((_, index) => (
+            <Link
+              key={index}
+              href={menuHref({ category: categorySlug, q: query, sort, page: index + 1 })}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full text-sm",
+                page === index + 1 ? "bg-ash-800 text-white" : "border border-ash-200 bg-white text-ash-600",
+              )}
+            >
+              {index + 1}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+}
+
+function MenuResultsFallback() {
+  return (
+    <LoadingRegion label="Loading products">
+      <div className="mb-5">
+        <Skeleton variant="text" className="h-3 w-24" />
+      </div>
+      <ProductGridSkeleton count={8} layout="store" />
+    </LoadingRegion>
+  );
+}
+
+export default async function MenuPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const categorySlug = params.category?.trim() || undefined;
+  const query = params.q?.trim() || undefined;
+  const sort = params.sort ?? "popular";
+  const page = Math.max(1, Number(params.page ?? 1) || 1);
+
+  const [settings, categories, session] = await Promise.all([
+    getSettings(),
+    db.orm.public.Category.where({ isActive: true })
+      .orderBy((category) => category.sortOrder.asc())
+      .all(),
+    getSession(),
+  ]);
+  const selectedCategory = categories.find((category) => category.slug === categorySlug);
 
   return (
     <div className="page-container section-spacing">
@@ -94,11 +174,11 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2" aria-label="Filter by category">
-            <Link href={hrefWith({ category: undefined })} className={cn("rounded-pill border px-4 py-2 text-sm", !selectedCategory ? "border-ash-800 bg-ash-800 text-white" : "border-ash-200 bg-white text-ash-600 hover:border-ash-400")}>
+            <Link href={menuHref({ q: query, sort })} className={cn("rounded-pill border px-4 py-2 text-sm", !selectedCategory ? "border-ash-800 bg-ash-800 text-white" : "border-ash-200 bg-white text-ash-600 hover:border-ash-400")}>
               All
             </Link>
             {categories.map((category) => (
-              <Link key={category.id} href={hrefWith({ category: category.slug })} className={cn("rounded-pill border px-4 py-2 text-sm", selectedCategory?.id === category.id ? "border-ash-800 bg-ash-800 text-white" : "border-ash-200 bg-white text-ash-600 hover:border-ash-400")}>
+              <Link key={category.id} href={menuHref({ category: category.slug, q: query, sort })} className={cn("rounded-pill border px-4 py-2 text-sm", selectedCategory?.id === category.id ? "border-ash-800 bg-ash-800 text-white" : "border-ash-200 bg-white text-ash-600 hover:border-ash-400")}>
                 {category.name}
               </Link>
             ))}
@@ -112,38 +192,20 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
         </div>
       </div>
 
-      {products.length === 0 ? (
-        <EmptyState
-          title="No products found"
-          description="Try a different search term or choose another category."
-          action={<Link href="/menu" className="text-sm font-medium text-ash-700 underline">Clear filters</Link>}
+      <Suspense
+        key={`${selectedCategory?.id ?? "all"}:${query ?? ""}:${sort}:${page}`}
+        fallback={<MenuResultsFallback />}
+      >
+        <MenuResults
+          categoryId={selectedCategory?.id}
+          categorySlug={categorySlug}
+          query={query}
+          sort={sort}
+          page={page}
+          currency={settings.currency}
+          signedIn={Boolean(session)}
         />
-      ) : (
-        <>
-          <p className="mb-5 text-xs text-ash-400">{total} product{total === 1 ? "" : "s"}</p>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} currency={settings.currency} signedIn={Boolean(session)} />
-            ))}
-          </div>
-          {totalPages > 1 && (
-            <nav className="mt-10 flex items-center justify-center gap-2" aria-label="Pagination">
-              {Array.from({ length: totalPages }).map((_, index) => (
-                <Link
-                  key={index}
-                  href={hrefWith({ page: String(index + 1) })}
-                  className={cn(
-                    "flex h-9 w-9 items-center justify-center rounded-full text-sm",
-                    page === index + 1 ? "bg-ash-800 text-white" : "border border-ash-200 bg-white text-ash-600",
-                  )}
-                >
-                  {index + 1}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </>
-      )}
+      </Suspense>
     </div>
   );
 }
