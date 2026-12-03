@@ -9,19 +9,26 @@ import { LoadingImage } from "@/components/loading/loading-image";
 export type ProductCardData = Pick<
   Product,
   "id" | "name" | "slug" | "description" | "image" | "basePrice" | "salePrice" | "isAvailable" | "isFeatured" | "preparationTime"
-> & { category?: Pick<Category, "name"> | null; variants?: { isAvailable: boolean }[] };
+> & {
+  category?: Pick<Category, "name"> | null;
+  variants?: { id: string; additionalPrice: number; sortOrder: number; isAvailable: boolean }[];
+};
 
 export function ProductCard({
   product,
   currency,
-  signedIn = false,
 }: {
   product: ProductCardData;
   currency: string;
-  signedIn?: boolean;
 }) {
   const price = product.salePrice ?? product.basePrice;
-  const hasOptions = Boolean(product.variants?.some((variant) => variant.isAvailable));
+  // Quick add uses the cheapest available option so the amount charged matches
+  // the price shown on the card. Customers who want a different size can open
+  // the product page to choose it.
+  const defaultVariantId =
+    [...(product.variants ?? [])]
+      .filter((variant) => variant.isAvailable)
+      .sort((a, b) => a.additionalPrice - b.additionalPrice || a.sortOrder - b.sortOrder)[0]?.id ?? null;
 
   return (
     <article className="card-surface group flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
@@ -62,7 +69,7 @@ export function ProductCard({
             )}
           </div>
           {product.isAvailable ? (
-            <QuickAddButton productId={product.id} requiresOptions={hasOptions} slug={product.slug} signedIn={signedIn} />
+            <QuickAddButton productId={product.id} variantId={defaultVariantId} />
           ) : (
             <span className="text-xs font-medium text-ash-400">Currently unavailable</span>
           )}

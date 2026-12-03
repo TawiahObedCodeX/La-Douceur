@@ -5,14 +5,13 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { buttonClasses } from "@/components/ui/button";
 import { ProductCard } from "@/components/products/product-card";
-import { getSession } from "@/lib/auth";
 import { LoadingImage } from "@/components/loading/loading-image";
 import { LoadingRegion } from "@/components/loading/primitives";
 import { ProductGridSkeleton } from "@/components/loading/page-skeletons";
 
 export const dynamic = "force-dynamic";
 
-async function FeaturedProducts({ currency, signedIn }: { currency: string; signedIn: boolean }) {
+async function FeaturedProducts({ currency }: { currency: string }) {
   const featured = await db.orm.public.Product.where({ isAvailable: true, isFeatured: true, archivedAt: null })
     .include("category")
     .include("variants")
@@ -23,13 +22,13 @@ async function FeaturedProducts({ currency, signedIn }: { currency: string; sign
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {featured.map((product) => (
-        <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+        <ProductCard key={product.id} product={product} currency={currency} />
       ))}
     </div>
   );
 }
 
-async function PopularProducts({ currency, signedIn }: { currency: string; signedIn: boolean }) {
+async function PopularProducts({ currency }: { currency: string }) {
   const popular = await db.orm.public.Product.where({ isAvailable: true, archivedAt: null })
     .include("category")
     .include("variants")
@@ -40,7 +39,7 @@ async function PopularProducts({ currency, signedIn }: { currency: string; signe
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {popular.map((product) => (
-        <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+        <ProductCard key={product.id} product={product} currency={currency} />
       ))}
     </div>
   );
@@ -55,7 +54,7 @@ function ProductGridFallback() {
 }
 
 export default async function HomePage() {
-  const [settings, categories, activeZoneCount, session] = await Promise.all([
+  const [settings, categories, activeZoneCount] = await Promise.all([
     getSettings(),
     db.orm.public.Category.where({ isActive: true })
       .orderBy((category) => category.sortOrder.asc())
@@ -63,7 +62,6 @@ export default async function HomePage() {
     db.orm.public.DeliveryZone.where({ isActive: true })
       .aggregate((agg) => ({ total: agg.count() }))
       .then((result) => result.total),
-    getSession(),
   ]);
 
   const testimonials = settings.generalContent?.testimonials ?? [];
@@ -147,7 +145,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <Suspense fallback={<ProductGridFallback />}>
-            <FeaturedProducts currency={settings.currency} signedIn={Boolean(session)} />
+            <FeaturedProducts currency={settings.currency} />
           </Suspense>
         </div>
       </section>
@@ -159,7 +157,7 @@ export default async function HomePage() {
           <h2 className="mt-3 font-display text-3xl sm:text-4xl">Best sellers</h2>
         </div>
         <Suspense fallback={<ProductGridFallback />}>
-          <PopularProducts currency={settings.currency} signedIn={Boolean(session)} />
+          <PopularProducts currency={settings.currency} />
         </Suspense>
       </section>
 

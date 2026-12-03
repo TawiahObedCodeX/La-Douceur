@@ -9,7 +9,6 @@ import { SortSelect } from "@/components/products/sort-select";
 import { EmptyState } from "@/components/ui/display";
 import { Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import { getSession } from "@/lib/auth";
 import { LoadingRegion, Skeleton } from "@/components/loading/primitives";
 import { ProductGridSkeleton } from "@/components/loading/page-skeletons";
 
@@ -48,7 +47,6 @@ async function MenuResults({
   sort,
   page,
   currency,
-  signedIn,
 }: {
   categoryId?: string;
   categorySlug?: string;
@@ -56,7 +54,6 @@ async function MenuResults({
   sort: string;
   page: number;
   currency: string;
-  signedIn: boolean;
 }) {
   let matching = db.orm.public.Product.where({ archivedAt: null });
   if (categoryId) matching = matching.where({ categoryId });
@@ -106,7 +103,7 @@ async function MenuResults({
       <p className="mb-5 text-xs text-ash-400">{total} product{total === 1 ? "" : "s"}</p>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {products.map((product) => (
-          <ProductCard key={product.id} product={product} currency={currency} signedIn={signedIn} />
+          <ProductCard key={product.id} product={product} currency={currency} />
         ))}
       </div>
       {totalPages > 1 && (
@@ -147,12 +144,11 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
   const sort = params.sort ?? "popular";
   const page = Math.max(1, Number(params.page ?? 1) || 1);
 
-  const [settings, categories, session] = await Promise.all([
+  const [settings, categories] = await Promise.all([
     getSettings(),
     db.orm.public.Category.where({ isActive: true })
       .orderBy((category) => category.sortOrder.asc())
       .all(),
-    getSession(),
   ]);
   const selectedCategory = categories.find((category) => category.slug === categorySlug);
 
@@ -203,7 +199,6 @@ export default async function MenuPage({ searchParams }: { searchParams: SearchP
           sort={sort}
           page={page}
           currency={settings.currency}
-          signedIn={Boolean(session)}
         />
       </Suspense>
     </div>

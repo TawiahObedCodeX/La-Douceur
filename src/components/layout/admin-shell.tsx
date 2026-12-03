@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  LayoutDashboard, Package, ListPlus, Tags, ShoppingCart, Users, MapPinned, Settings2, Menu, X,
+  LayoutDashboard, Package, ListPlus, Tags, ShoppingCart, Users, MapPinned, MessageCircle, Settings2, Menu, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { safeImageSrc } from "@/lib/images";
@@ -18,6 +18,7 @@ const nav = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/delivery", label: "Delivery Zones", icon: MapPinned },
+  { href: "/admin/chatbot", label: "Virtual Assistant", icon: MessageCircle },
   { href: "/admin/settings", label: "Store Settings", icon: Settings2 },
 ];
 

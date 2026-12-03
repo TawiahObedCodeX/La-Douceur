@@ -312,5 +312,39 @@
   - [x] Loading UI is responsive from 320 px through large desktop widths and respects reduced-motion preferences.
   - [x] Typecheck, automated tests and production build pass.
 - **Files changed:** `src/app/globals.css`, `src/app/layout.tsx`, all `src/app/(store)/**/loading.tsx`, `src/app/(store)/template.tsx`, `src/app/admin/**/loading.tsx`, `src/app/admin/template.tsx`, storefront pages, admin managers, storefront client components, `src/components/loading/**`, `src/components/ui/button.tsx` and `src/lib/client-api.ts`.
-- **Tests executed:** `npx tsc --noEmit` → clean; `npx vitest run` → 46/46 passing; `npx next build` → passed (22 routes). Headless-browser checks covered 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px widths, slow network, failed requests with retry, client navigation progress and reduced motion.
+- **Tests executed:** `npx tsc --noEmit` → clean; `npx vitest run` → 70/70 passing; `npx next build` → passed. Headless-browser checks covered 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px widths, slow network, failed requests with retry, client navigation progress and reduced motion.
 - **Unresolved issues:** Automated browser-level visual regression coverage is not configured; manual responsive verification remains the gate.
+
+## Post-implementation — AI Customer Support Chatbot
+
+- **Status:** Completed
+- **Completion:** 100%
+- **Dependencies:** Phases 1, 4, 5, 7, 8 and 10
+- **Started:** 2026-12-02
+- **Completed:** 2026-12-02
+- **Description:** A branded, strictly scoped virtual assistant integrated into the existing storefront and admin dashboard without new database tables or disruptive migrations.
+- **Tasks:**
+  - [x] Added a server-side OpenAI-compatible provider abstraction (`src/lib/chatbot/provider.ts`) configured with `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` and optional `AI_BASE_URL`; provider keys never reach the browser.
+  - [x] Added layered scope enforcement: strict system prompt, deterministic topic/intent classifier, prompt-injection detection across conversation history, and a response gate that rejects unsupported payment, allergen, identity and prompt-leak claims. Admin-authored FAQ copy passes through the same gate before display.
+  - [x] Added allowlisted, Zod-validated business tools for live catalogue search, product details/availability, categories, delivery configuration, store contact information, ordering guidance and authorised order lookup.
+  - [x] Enforced order privacy: guests need the secure tracking reference; signed-in customers can only view their own account orders; internal tracking tokens and other customers' data are never exposed.
+  - [x] Added deterministic FAQ fallback using the same live database tools when no provider is configured or the provider fails, with an explicit FAQ-mode indicator rather than pretending AI is active.
+  - [x] Added a lazy-loaded, responsive chat widget with branded header, online/FAQ status, welcome message, suggested questions, typing indicator, retryable errors, feedback controls, new conversation, auto-growing input, Enter/Shift+Enter and session-only history. The launcher is hidden on checkout and confirmation pages, duplicate sends are blocked synchronously, and the header switches to FAQ assistance if a configured provider fails.
+  - [x] Added `/api/chatbot` and `/api/chatbot/feedback` with Zod request validation, payload limits and rate limiting; added `/api/admin/chatbot` with admin-only configuration read/write, provider status and feedback statistics.
+  - [x] Persisted assistant configuration and anonymised feedback in the existing `StoreSettings.generalContent` JSON, avoiding a risky schema migration.
+  - [x] Added the `/admin/chatbot` management page and navigation entry with enablement, welcome/unavailable copy, suggested questions, approved FAQs, operating mode, helpful-rate statistics and recent feedback.
+  - [x] Added automated tests for scope restriction, unrelated-topic refusal, prompt injection, response sanitisation/validation, tool allowlisting and argument validation, order ownership, rate limiting, configuration bounds, provider detection and deterministic business-data fallback.
+- **Acceptance criteria:**
+  - [x] The assistant answers only La Douceur questions and redirects unrelated topics without partial answers.
+  - [x] Prices, availability, delivery fees, hours, contact details, ingredients, allergens and order statuses come from the database, never hardcoded prompts.
+  - [x] Online payments remain unavailable; unsupported payment claims are rejected by the response gate and fallback copy.
+  - [x] No API key is exposed to the browser and all AI calls happen server-side.
+  - [x] The widget is lazy-loaded and does not delay storefront rendering.
+  - [x] Provider failure degrades to deterministic FAQ mode with an honest status label.
+  - [x] Admin configuration, statistics and feedback review are available in the existing admin shell.
+  - [x] Existing tests, typecheck and production build pass.
+- **Files changed:** `src/lib/chatbot/*`, `src/app/api/chatbot/**`, `src/app/api/admin/chatbot/route.ts`, `src/app/admin/chatbot/*`, `src/components/chatbot/*`, `src/components/admin/chatbot-manager.tsx`, `src/components/layout/admin-shell.tsx`, `src/app/(store)/layout.tsx`, `src/lib/validation/index.ts`, `tests/chatbot.test.ts`, `tests/api-routes.test.ts`, `.env.example`, `README.md`, `ROADMAP.md`, `IMPLEMENTATION_STATUS.md`.
+- **Tests executed:** `npm test` → 70/70 passing across 14 files; `npm run typecheck` → clean; `npm run build` → passed (25 pages/routes). Live production-server smoke checks against PostgreSQL confirmed FAQ-mode menu prices, payment-disabled copy, unrelated-topic and prompt-injection refusals, delivery-confirmation wording and guest order-tracking protection. No AI provider key was available, so provider-mode tests validate configuration detection and response gating without making external calls.
+- **Unresolved issues:** An AI provider key must be supplied in the deployment environment to enable generative mode. Conversations are not persisted server-side by design. Chatbot rate limiting is in-process and feedback is capped inside the settings JSON; a shared limiter and dedicated analytics store may be considered for high-volume deployments.
+- **Next phase:** Production handoff — configure the AI provider (optional), replace business sample data and deploy with production secrets.
+

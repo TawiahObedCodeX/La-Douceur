@@ -5,9 +5,9 @@ _Living document. Updated at the end of each phase and whenever material functio
 ## Current state
 
 - **Active phase:** None — Phases 0–10 are complete; production handoff is next.
-- **Last updated:** 2026-11-28
-- **Overall progress:** 100% of planned implementation phases. Application builds, typechecks, passes 31 automated tests and was smoke-tested end to end against local PostgreSQL.
-- **Verification snapshot:** `npm test` → 31 passed / 9 files; `npm run typecheck` → clean; `npm run build` → clean; live HTTP + database checks → passed.
+- **Last updated:** 2026-12-02
+- **Overall progress:** 100% of planned implementation phases plus the loading-experience and AI chatbot integrations. Application builds, typechecks, passes 70 automated tests and was smoke-tested end to end against local PostgreSQL.
+- **Verification snapshot:** `npm test` → 70 passed / 14 files; `npm run typecheck` → clean; `npm run build` → clean; live HTTP + database checks → passed. Chatbot verification used deterministic FAQ mode because no AI provider key is configured.
 
 ## Audit summary (Phase 0)
 
@@ -117,6 +117,18 @@ _Living document. Updated at the end of each phase and whenever material functio
 - Files changed: `src/app/globals.css`, `src/app/layout.tsx`, `src/app/(store)/**/loading.tsx`, `src/app/(store)/template.tsx`, `src/app/(store)/page.tsx`, `src/app/(store)/menu/page.tsx`, `src/app/(store)/checkout/page.tsx`, `src/app/(store)/about/page.tsx`, `src/app/(store)/products/[slug]/page.tsx`, `src/app/admin/**/loading.tsx`, `src/app/admin/template.tsx`, `src/components/loading/**`, `src/components/admin/**-manager.tsx`, `src/components/products/*.tsx`, `src/components/cart/cart-view.tsx`, `src/components/checkout/checkout-form.tsx`, `src/components/auth/auth-forms.tsx`, `src/components/account/account-actions.tsx`, `src/components/ui/button.tsx`, `src/lib/client-api.ts`; removed the superseded `src/components/ui/skeletons.tsx`.
 - Tests executed: `npx tsc --noEmit` (clean), `npx vitest run` (46/46 passing), `npx next build` (22 routes generated), and headless-browser checks for storefront/admin routes at 320–1920 px, slow network, failed requests with retry, client navigation progress, and reduced motion.
 
+### AI Customer Support Chatbot (Completed 2026-12-02)
+
+- Added a server-side, OpenAI-compatible provider adapter configured with `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` and optional `AI_BASE_URL`; keys remain server-only and the browser never calls the provider directly.
+- Enforced La Douceur-only scope through a strict system prompt, a deterministic topic/intent classifier, prompt-injection detection across the whole submitted history, and a response gate that rejects unsupported payment, allergen, identity and prompt-leak claims. Admin-authored FAQ copy is validated by the same gate.
+- Added allowlisted, Zod-validated business tools for live product search/details/availability, categories, delivery configuration, store contact information, ordering guidance and privacy-scoped order lookup. Guests need the secure tracking reference; customers only see their own orders.
+- Added a deterministic FAQ fallback that uses the same live database tools when no provider is configured or the provider fails, with an honest FAQ-mode label. Online payments remain unavailable and the fallback never claims a payment completed.
+- Added a lazy-loaded, responsive branded widget with header/status, welcome message, suggested questions, typing indicator, retryable errors, feedback controls, new conversation, Enter/Shift+Enter and session-only history. It is hidden on checkout/confirmation, blocks duplicate sends, and changes its status label to FAQ assistance if a configured provider fails.
+- Added `/api/chatbot`, `/api/chatbot/feedback` and admin-only `/api/admin/chatbot` with Zod validation, rate limiting, provider status and anonymised feedback statistics; configuration and feedback are persisted inside the existing `StoreSettings.generalContent` JSON.
+- Added the `/admin/chatbot` management page and admin navigation entry for enablement, welcome/unavailable copy, suggested questions, approved FAQs, operating mode, helpful-rate statistics and recent feedback.
+- Files changed: `src/lib/chatbot/*`, `src/app/api/chatbot/**`, `src/app/api/admin/chatbot/route.ts`, `src/app/admin/chatbot/*`, `src/components/chatbot/*`, `src/components/admin/chatbot-manager.tsx`, `src/components/layout/admin-shell.tsx`, `src/app/(store)/layout.tsx`, `src/lib/validation/index.ts`, `tests/chatbot.test.ts`, `tests/api-routes.test.ts`, `.env.example`, `README.md`, `ROADMAP.md`, `IMPLEMENTATION_STATUS.md`.
+- Tests executed: `npm test` → 70/70 passing across 14 files (including chatbot scope, injection, sanitisation, tool validation, order ownership, rate limiting, config bounds, provider detection and fallback accuracy); `npm run typecheck` → clean; `npm run build` → passed (25 pages/routes). A live production-server smoke test against PostgreSQL confirmed live prices, payment-disabled copy, unrelated-topic/injection refusals, delivery-confirmation wording and guest tracking protection. Generative provider mode was not exercised because no AI provider key is configured.
+
 ## Tests executed
 
 | Test | Result |
@@ -125,9 +137,9 @@ _Living document. Updated at the end of each phase and whenever material functio
 | `node --version` / `npm --version` | v26.13.1 / 11.20.0. |
 | `docker info` | Daemon reachable (server 29.9.3). |
 | `prisma migrate dev` / `prisma db seed` | Both applied successfully. |
-| `npm test` | **46 passed / 13 files** (Vitest 3.2.4). |
+| `npm test` | **70 passed / 14 files** (Vitest 3.2.4), including the chatbot suite. |
 | `npm run typecheck` | Passed, no errors. |
-| `npm run build` | Passed (21 static pages generated). |
+| `npm run build` | Passed (25 static pages generated, including `/admin/chatbot` and chatbot APIs). |
 | Home / menu / filtered menu / product / cart / checkout / auth / about / contact / tracking HTTP checks | All 200. |
 | Admin page without session | 307 redirect to `/account/login`. |
 | Customer on admin page / admin API | 307 redirect / `403 FORBIDDEN`. |
@@ -153,7 +165,8 @@ _Living document. Updated at the end of each phase and whenever material functio
 5. **Maps provider** — optional. Manual address entry is the guaranteed fallback.
 6. **Production `DATABASE_URL` and `AUTH_SECRET`** — must be supplied by the deployer; local Docker database is used for development.
 7. **Notification provider** — interface exists but no email/SMS/webhook provider is registered.
-8. **Version control** — no git repository exists; all changes are uncommitted.
+8. **AI provider key** — optional. Without `AI_PROVIDER`, `AI_API_KEY` and `AI_MODEL` the virtual assistant runs in deterministic FAQ mode.
+9. **Version control** — no git repository exists; all changes are uncommitted.
 
 ## Known limitations
 
@@ -161,6 +174,8 @@ _Living document. Updated at the end of each phase and whenever material functio
 - Real-device/browser responsive QA and load testing were not available in this environment.
 - Audit records are stored but have no admin viewer UI.
 - `StoreSettings.paymentEnabled` is a future integration flag and is not wired to a provider while payments are disabled.
+- The virtual assistant falls back to deterministic FAQ mode when no AI provider is configured. FAQ mode uses live product, delivery, order and store tools but has simpler language matching than a generative model.
+- Chat conversations stay in browser session storage; the server does not persist full transcripts. Anonymised feedback is capped at the latest 300 entries inside store settings.
 
 ## Verification log
 
@@ -171,10 +186,14 @@ _Living document. Updated at the end of each phase and whenever material functio
 | 2026-11-28 | 1–10 | `npm run typecheck` | Passed. |
 | 2026-11-28 | 1–10 | `npm run build` | Passed. |
 | 2026-11-28 | 2–8 | Live HTTP + PostgreSQL end-to-end smoke test | Passed — all critical flows verified. |
+| 2026-12-02 | Loading system | `npm test` / typecheck / build + headless responsive checks | Passed — 70/70 tests, clean build. |
+| 2026-12-02 | Chatbot | `npm test` / `npm run typecheck` / `npm run build` | Passed — scope, injection, sanitisation, tools, rate limit and FAQ fallback verified in FAQ mode. |
+| 2026-12-03 | Chatbot | Live production-server HTTP smoke test | Passed — live prices, payment-disabled copy, unrelated/injection refusals, delivery confirmation and secure guest tracking. |
 
 ## Next steps (outside implementation phases)
 
 1. Replace development sample prices, delivery zones/fees/hours, contact details and logo with business-supplied values via admin UI.
 2. Set production `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL` and (optionally) `MAPS_API_KEY`; keep `PAYMENT_ENABLED=false`.
-3. Deploy with `npm run build` / `npm start` and run migrations against the production database.
-4. Perform browser-based responsive QA and post-deployment monitoring; add a shared rate-limit store if scaling horizontally.
+3. Optionally configure `AI_PROVIDER`, `AI_API_KEY` and `AI_MODEL` for generative assistant mode; leave them blank for deterministic FAQ mode.
+4. Deploy with `npm run build` / `npm start` and run migrations against the production database.
+5. Perform browser-based responsive QA and post-deployment monitoring; add a shared rate-limit store if scaling horizontally.

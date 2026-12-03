@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock3, Leaf, AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
@@ -47,16 +46,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="page-container section-spacing">
-      <nav className="mb-8 flex items-center gap-2 text-xs text-ash-400" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-ash-700">Home</Link>
-        <span>/</span>
-        <Link href="/menu" className="hover:text-ash-700">Menu</Link>
-        <span>/</span>
-        <Link href={`/menu?category=${product.category.slug}`} className="hover:text-ash-700">{product.category.name}</Link>
-        <span>/</span>
-        <span className="text-ash-600">{product.name}</span>
-      </nav>
-
       <div className="grid gap-10 lg:grid-cols-2">
         <div className="space-y-4">
           <div className="relative aspect-4/3 overflow-hidden rounded-card bg-ash-100">

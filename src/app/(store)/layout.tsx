@@ -1,5 +1,6 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { ChatbotWidget } from "@/components/chatbot/chatbot-widget";
 import { getCartView } from "@/lib/cart";
 import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -18,6 +19,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       />
       <main className="flex-1">{children}</main>
       <SiteFooter />
+      <ChatbotWidget businessName={settings.businessName} logo={settings.logo} />
     </div>
   );
 }

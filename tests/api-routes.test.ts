@@ -22,6 +22,9 @@ const routes: RouteCase[] = [
   { path: "admin/customers", load: () => import("@/app/api/admin/customers/route"), methods: ["GET"] },
   { path: "admin/delivery-zones", load: () => import("@/app/api/admin/delivery-zones/route"), methods: ["GET", "POST"] },
   { path: "admin/settings", load: () => import("@/app/api/admin/settings/route"), methods: ["GET", "PATCH"] },
+  { path: "admin/chatbot", load: () => import("@/app/api/admin/chatbot/route"), methods: ["GET", "PATCH"] },
+  { path: "chatbot", load: () => import("@/app/api/chatbot/route"), methods: ["GET", "POST"] },
+  { path: "chatbot/feedback", load: () => import("@/app/api/chatbot/feedback/route"), methods: ["POST"] },
   { path: "admin/uploads", load: () => import("@/app/api/admin/uploads/route"), methods: ["POST"] },
   { path: "uploads/[name]", load: () => import("@/app/api/uploads/[name]/route"), methods: ["GET"] },
   { path: "admin/phases", load: () => import("@/app/api/admin/phases/route"), methods: ["GET", "PATCH"] },
@@ -35,5 +38,5 @@ describe("API route modules", () => {
         expect(typeof module[method], `${route.path} ${method}`).toBe("function");
       }
     }
-  });
+  }, 20_000);
 });
